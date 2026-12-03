@@ -19,7 +19,6 @@ public sealed partial class ToughnessTracker : ResourceTracker
     private readonly List<BandSample> _bandSamples = [];
     private readonly List<MitigatedHit> _mitigatedHits = [];
 
-    private Event? _lastSampledEvent;
     private int _blocks;
     private int _overcappedBlocks;
 
@@ -54,8 +53,22 @@ public sealed partial class ToughnessTracker : ResourceTracker
     public ToughnessBand BandBefore(Event e) =>
         SampleIndexBefore(e) is var index and >= 0 ? _bandSamples[index].Band : ToughnessBand.Depleted;
 
-    private int SampleIndexBefore(Event e) =>
-        ReferenceEquals(_lastSampledEvent, e) ? _bandSamples.Count - 2 : _bandSamples.Count - 1;
+    /// <summary>Toughness over its maximum in the last sample from an earlier timestamp than <paramref name="e"/>, or <c>null</c> when no such sample exists.</summary>
+    public double? ShareBefore(Event e) =>
+        SampleIndexBefore(e) is var index and >= 0 ? _bandSamples[index].Share : null;
+
+    private int SampleIndexBefore(Event e)
+    {
+        int low = 0, high = _bandSamples.Count;
+        while (low < high)
+        {
+            var middle = low + ((high - low) / 2);
+            if (_bandSamples[middle].Timestamp < e.Timestamp) low = middle + 1;
+            else high = middle;
+        }
+
+        return low - 1;
+    }
 
     public double NominalGenerationFor(int spellId)
     {
@@ -112,10 +125,11 @@ public sealed partial class ToughnessTracker : ResourceTracker
     private void OnDamageTaken(DamageEvent damageEvent)
     {
         if (damageEvent.HitType != HitType.Block) return;
-        if (FindToughness(damageEvent.TargetResources) is not { Max: > 0 } toughness) return;
+        var sampleIndex = SampleIndexBefore(damageEvent);
+        if (sampleIndex < 0) return;
 
         _blocks++;
-        if (toughness.Amount < toughness.Max) return;
+        if (!_bandSamples[sampleIndex].AtMaximum) return;
 
         _overcappedBlocks++;
         _overcaps.Add(new ToughnessOvercap(damageEvent.Timestamp, Spells.Attack.FSLID, BlockGeneration));
@@ -126,11 +140,12 @@ public sealed partial class ToughnessTracker : ResourceTracker
     {
         if (FindToughness(e) is not { Max: > 0 } toughness) return;
 
+        var share = toughness.Amount / (double)toughness.Max;
         _bandSamples.Add(new BandSample(
             e.Timestamp,
-            ToughnessBands.For(toughness.Amount / (double)toughness.Max),
-            toughness.Amount >= toughness.Max));
-        _lastSampledEvent = e;
+            ToughnessBands.For(share),
+            toughness.Amount >= toughness.Max,
+            share));
     }
 
     [On<DamageEvent>(To = Actor.Player)]
@@ -235,7 +250,7 @@ public sealed partial class ToughnessTracker : ResourceTracker
         return FindToughness(resources);
     }
 
-    private readonly record struct BandSample(int Timestamp, ToughnessBand Band, bool AtMaximum);
+    private readonly record struct BandSample(int Timestamp, ToughnessBand Band, bool AtMaximum, double Share);
 
     private readonly record struct MitigatedHit(
         int Timestamp, int SampleIndex, double Mitigated, double AtCeiling, bool Tick);
