@@ -40,25 +40,31 @@ public sealed partial class BlueyAnalyzer : Analyzer
 
     public long HealingAdded => (long)Math.Round(_addedOnAlly + _addedOnSylvie);
 
-    public int TicksOnHolder { get; private set; }
+    /// <summary>Flutterfly Healing heals Bluey increased: every one while Bluey is on Sylvie, and those on Bluey's ally while it is on an ally.</summary>
+    public int HealsIncreased { get; private set; }
 
     public int ManaSaved => SylvieManaTracker.SavedBetween(Pull.StartTime, Pull.EndTime);
 
     [On<HealEvent>(By = Actor.Player, Spells = new[]
     {
         nameof(Spells.FluttercallHealHot),
+        nameof(Spells.FluttercallRestoreLife),
         nameof(Spells.FluttercallRestoreLifeHot),
     })]
     private void OnFlutterflyHeal(HealEvent healEvent)
     {
         if (BlueyTracker.PostingAt(healEvent.Timestamp) is not { } posting) return;
-        if (posting.TargetId != healEvent.TargetId) return;
-
-        TicksOnHolder++;
 
         if (posting.OnSylvie)
+        {
+            HealsIncreased++;
             _addedOnSylvie += healEvent.Amount * (1 - (1 / SylvieKit.BlueySelfHealScaler));
-        else
-            _addedOnAlly += healEvent.Amount * (1 - (1 / SylvieKit.BlueyAllyHealScaler));
+            return;
+        }
+
+        if (posting.TargetId != healEvent.TargetId) return;
+
+        HealsIncreased++;
+        _addedOnAlly += healEvent.Amount * (1 - (1 / SylvieKit.BlueyAllyHealScaler));
     }
 }

@@ -4580,6 +4580,12 @@
       "name": "Prickly Vine",
       "icon": "T_Mosse_Vine"
     },
+    "RisingSpirit": {
+      "kind": "effect",
+      "id": 3115,
+      "name": "Rising Spirit",
+      "icon": "T_Nhance_RPG_Icons_SpiritAmulet"
+    },
     "SafeHaven": {
       "kind": "ability",
       "id": 1059,
@@ -16096,6 +16102,12 @@
         },
         "PricklyVineManaCost": {
           "ManaCost": 18
+        },
+        "RisingSpirit": {
+          "AdditionalPrimaryStatBonusPerStack": 0.05,
+          "DurationIncreasePerStack": 2,
+          "MaxDuration": 20,
+          "MaxStacks": 10
         },
         "SafeHaven": {
           "Buff.IncomingHealMultiplier": 1.4,

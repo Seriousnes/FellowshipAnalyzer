@@ -137,7 +137,8 @@ public sealed class SylvieSpellbookTests
     [Fact]
     public void KitConstantsMatchTheSeasonThreeGameData()
     {
-        SylvieKit.HeartBloomAccumulatedShare.ShouldBe(0.12, 0.0001);
+        SylvieKit.HeartBloomStoredShare(flowerPower: false).ShouldBe(0.12, 0.0001);
+        SylvieKit.HeartBloomStoredShare(flowerPower: true).ShouldBe(0.08, 0.0001);
         SylvieKit.HeartBloomTickIntervalMs.ShouldBe(2_000);
         SylvieKit.HeartBloomDurationMs.ShouldBe(16_000);
         SylvieKit.NettleboltCooldownReductionMs.ShouldBe(1_500);
@@ -147,7 +148,9 @@ public sealed class SylvieSpellbookTests
         SylvieKit.EmbraceManaCostScaler.ShouldBe(0.8, 0.0001);
         SylvieKit.FlutterflyHealPerVine.ShouldBe(0.03, 0.0001);
         SylvieKit.SafeHavenHealingTakenMultiplier.ShouldBe(1.4, 0.0001);
-        SylvieKit.PricklyVineDurationMs.ShouldBe(27_000);
+        SylvieKit.PricklyVineLifetimeMs.ShouldBe(27_000);
+        SylvieKit.PricklyVineSpawnDurationMs.ShouldBe(1_000);
+        SylvieKit.EnfeeblingRootsapTurretChannelDurationMs.ShouldBe(10_000);
         SylvieKit.LifePetalCharges.ShouldBe(2);
         SylvieKit.PinkFlutterflies.ShouldBe(4);
     }

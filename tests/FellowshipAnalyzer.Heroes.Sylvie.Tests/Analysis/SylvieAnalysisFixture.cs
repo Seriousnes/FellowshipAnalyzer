@@ -111,6 +111,16 @@ internal static class SylvieAnalysisFixture
         AbilityGameId = spell.FSLID,
     };
 
+    public static ApplyBuffStackEvent ApplyBuffStack(int timestamp, Spell spell, int targetId, int stack) => new()
+    {
+        Timestamp = timestamp,
+        SourceId = PlayerId,
+        TargetId = targetId,
+        Ability = new Ability { FSLID = spell.FSLID, Name = spell.Name },
+        AbilityGameId = spell.FSLID,
+        Stack = stack,
+    };
+
     public static RefreshBuffEvent RefreshBuff(int timestamp, Spell spell, int targetId) => new()
     {
         Timestamp = timestamp,
