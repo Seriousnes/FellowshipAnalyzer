@@ -6,7 +6,9 @@ Description: >-
   bucket is the API's persistent cache. GitHub Actions publishes through an
   OIDC role, and the API server reads and writes the cache as an IAM user. The
   site and apex hostnames are the distribution's aliases; their Route 53
-  records are outside this stack.
+  records are outside this stack. The API server writes its logs to a
+  CloudWatch Logs group, and a CloudWatch dashboard shows the site's traffic
+  and the API's use.
 
 Parameters:
   SiteBucketName:
@@ -46,6 +48,14 @@ Parameters:
     Type: String
     Default: ""
     Description: ARN of the account's token.actions.githubusercontent.com OIDC provider. Empty creates one.
+  ApiLogGroupName:
+    Type: String
+    Default: fellowshipanalyzer-api
+    Description: Name of the CloudWatch Logs group that holds the API server's logs.
+  ApiLogRetentionInDays:
+    Type: Number
+    Default: 90
+    Description: Days the API server's logs are kept.
 
 Conditions:
   CreateOidcProvider: !Equals [!Ref GitHubOidcProviderArn, ""]
@@ -82,6 +92,14 @@ Resources:
             Status: Enabled
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
+          - Id: events-backstop
+            Status: Enabled
+            Prefix: events/
+            ExpirationInDays: 35
+          - Id: metadata-backstop
+            Status: Enabled
+            Prefix: metadata/
+            ExpirationInDays: 35
 
   SiteCachePolicy:
     Type: AWS::CloudFront::CachePolicy
@@ -142,6 +160,7 @@ Resources:
           }
           var last = request.uri.substring(request.uri.lastIndexOf('/') + 1);
           if (last.indexOf('.') === -1) {
+            console.log('visit /' + request.uri.split('/')[1]);
             request.uri = '/index.html';
           }
           return request;
@@ -313,6 +332,147 @@ Resources:
                   - s3:PutObject
                   - s3:DeleteObject
                 Resource: !Sub "arn:aws:s3:::${CacheBucketName}/*"
+        - PolicyName: write-logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DescribeLogGroups
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: "*"
+              - Sid: WriteLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:DescribeLogStreams
+                  - logs:PutLogEvents
+                Resource: !GetAtt ApiLogGroup.Arn
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Ref ApiLogGroupName
+      RetentionInDays: !Ref ApiLogRetentionInDays
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref AWS::StackName
+      DashboardBody: !Sub |
+        {
+          "start": "-P7D",
+          "periodOverride": "inherit",
+          "widgets": [
+            {
+              "type": "metric", "x": 0, "y": 0, "width": 8, "height": 6,
+              "properties": {
+                "title": "Site requests",
+                "region": "us-east-1",
+                "view": "timeSeries",
+                "stat": "Sum",
+                "period": 3600,
+                "metrics": [
+                  ["AWS/CloudFront", "Requests", "Region", "Global", "DistributionId", "${Distribution}"]
+                ]
+              }
+            },
+            {
+              "type": "metric", "x": 8, "y": 0, "width": 8, "height": 6,
+              "properties": {
+                "title": "Site error rate (%)",
+                "region": "us-east-1",
+                "view": "timeSeries",
+                "stat": "Average",
+                "period": 3600,
+                "metrics": [
+                  ["AWS/CloudFront", "4xxErrorRate", "Region", "Global", "DistributionId", "${Distribution}"],
+                  ["AWS/CloudFront", "5xxErrorRate", "Region", "Global", "DistributionId", "${Distribution}"]
+                ]
+              }
+            },
+            {
+              "type": "log", "x": 16, "y": 0, "width": 8, "height": 6,
+              "properties": {
+                "title": "Page loads",
+                "region": "us-east-1",
+                "view": "timeSeries",
+                "query": "SOURCE '/aws/cloudfront/function/${AWS::StackName}-site-routing' | filter @message like 'visit /' | stats count(*) as PageLoads by bin(1h)"
+              }
+            },
+            {
+              "type": "log", "x": 0, "y": 6, "width": 8, "height": 8,
+              "properties": {
+                "title": "Page loads by page",
+                "region": "us-east-1",
+                "view": "table",
+                "query": "SOURCE '/aws/cloudfront/function/${AWS::StackName}-site-routing' | filter @message like 'visit /' | parse @message /visit (?<Page>\\S+)/ | stats count(*) as PageLoads by Page | sort PageLoads desc | limit 20"
+              }
+            },
+            {
+              "type": "log", "x": 8, "y": 6, "width": 8, "height": 8,
+              "properties": {
+                "title": "Popular heroes",
+                "region": "${AWS::Region}",
+                "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter template like 'Events hero=' | fields coalesce(Hero, 'unknown') as HeroName | stats count(*) as Reports by HeroName | sort Reports desc | limit 25"
+              }
+            },
+            {
+              "type": "log", "x": 16, "y": 6, "width": 8, "height": 8,
+              "properties": {
+                "title": "Popular dungeons",
+                "region": "${AWS::Region}",
+                "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter template like 'Events hero=' | fields coalesce(Dungeon, 'unknown') as DungeonName | stats count(*) as Reports by DungeonName | sort Reports desc | limit 25"
+              }
+            },
+            {
+              "type": "log", "x": 0, "y": 14, "width": 12, "height": 6,
+              "properties": {
+                "title": "API requests",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "query": "SOURCE '${ApiLogGroup}' | filter ispresent(Route) | stats count(*) as Requests by bin(1h)"
+              }
+            },
+            {
+              "type": "log", "x": 12, "y": 14, "width": 12, "height": 6,
+              "properties": {
+                "title": "Events requests by outcome",
+                "region": "${AWS::Region}",
+                "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter message like /^Events / | parse message /cache=(?<Cache>[A-Z]+)/ | fields coalesce(Cache, message) as Outcome | stats count(*) as Requests by Outcome | sort Requests desc"
+              }
+            },
+            {
+              "type": "log", "x": 0, "y": 20, "width": 12, "height": 7,
+              "properties": {
+                "title": "API routes",
+                "region": "${AWS::Region}",
+                "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter ispresent(Route) | stats count(*) as Requests, avg(ElapsedMs) as AvgMs, pct(ElapsedMs, 95) as P95Ms by Route | sort Requests desc"
+              }
+            },
+            {
+              "type": "log", "x": 12, "y": 20, "width": 12, "height": 7,
+              "properties": {
+                "title": "API status codes",
+                "region": "${AWS::Region}",
+                "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter ispresent(Route) | stats count(*) as Requests by Route, StatusCode | sort Requests desc"
+              }
+            },
+            {
+              "type": "log", "x": 0, "y": 27, "width": 24, "height": 8,
+              "properties": {
+                "title": "API errors",
+                "region": "${AWS::Region}",
+                "view": "table",
+                "query": "SOURCE '${ApiLogGroup}' | filter level = 'Error' or level = 'Critical' | fields @timestamp, message, exception | sort @timestamp desc | limit 50"
+              }
+            }
+          ]
+        }
 
   ApiIpv4Record:
     Type: AWS::Route53::RecordSet
@@ -353,3 +513,9 @@ Outputs:
   ServerUserName:
     Description: IAM user the API server reads and writes the cache with.
     Value: !Ref ServerUser
+  ApiLogGroupName:
+    Description: CloudWatch Logs group of the API server, which the deploy workflow passes to the API as CloudWatchLogs__LogGroup.
+    Value: !Ref ApiLogGroup
+  DashboardUrl:
+    Description: CloudWatch dashboard of the site's traffic and the API's use.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${Dashboard}"
