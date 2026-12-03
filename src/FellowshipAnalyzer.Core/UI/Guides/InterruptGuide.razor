@@ -1,0 +1,77 @@
+@inherits GuideComponent<CombatLogParser>
+
+<GuideSection Title="Interrupt">
+    <LeftPanel>
+        <p>
+            @foreach (var (index, abilityId) in AbilityIds().Index())
+            {
+                @(index > 0 ? " or " : "")<SpellLink Spell="@abilityId" />
+            }: <em>Must interrupt a spell, or it will have no effect.</em>
+        </p>
+        <p>
+            Cast
+            @foreach (var (index, abilityId) in AbilityIds().Index())
+            {
+                @(index > 0 ? " or " : "")<SpellLink Spell="@abilityId" />
+            }
+            while the target casts a spell, and hold it while no spell is cast.
+        </p>
+    </LeftPanel>
+    <RightPanel>
+        <CastOverview Title="Overview" Stats="@BuildOverviewStats()" />
+        <CastDetail Title="Interrupt By Pull" Casts="@BuildPerPullData()" />
+    </RightPanel>
+</GuideSection>
+
+@code {
+    protected override bool IsActive() => Analyzers().Any(entry => entry.Analyzer.Casts.Count > 0);
+
+    private List<PullAnalyzer<InterruptAnalyzer>> Analyzers() =>
+    [
+        .. Parser.PullAnalyzers
+            .Where(entry => entry.Analyzer is InterruptAnalyzer)
+            .Select(entry => new PullAnalyzer<InterruptAnalyzer>(entry.Pull, (InterruptAnalyzer)entry.Analyzer)),
+    ];
+
+    private List<int> AbilityIds() =>
+    [
+        .. Analyzers()
+            .SelectMany(entry => entry.Analyzer.Casts)
+            .Select(cast => cast.Ability.Id)
+            .Distinct(),
+    ];
+
+    private IEnumerable<OverviewStat> BuildOverviewStats()
+    {
+        var analyzers = Analyzers().Select(entry => entry.Analyzer).ToList();
+        var casts = analyzers.Sum(analyzer => analyzer.Casts.Count);
+        var interrupted = analyzers.Sum(analyzer => analyzer.Interrupted);
+
+        return
+        [
+            new($"{interrupted} of {casts}", "Spells Interrupted", Performance: InterruptTiers.For(interrupted, casts)),
+        ];
+    }
+
+    private IEnumerable<PerCastData> BuildPerPullData() =>
+        Analyzers()
+            .Where(entry => entry.Analyzer.Casts.Count > 0)
+            .ToList()
+            .ToPullRows(Parser, (analyzer, pull) => new PerCastRow
+            {
+                Performance = InterruptTiers.ForPull(analyzer.Interrupted, analyzer.Casts.Count),
+                Stats =
+                [
+                    new PerCastStat($"{analyzer.Interrupted} of {analyzer.Casts.Count}", "Spells Interrupted"),
+                ],
+                Details = analyzer.Interrupted < analyzer.Casts.Count ? BuildDetails(analyzer) : null,
+            });
+
+    private RenderFragment BuildDetails(InterruptAnalyzer analyzer) =>
+        @<ul>
+            @foreach (var cast in analyzer.Casts.Where(cast => !cast.InterruptedSpell))
+            {
+                <li>@Parser.FormatTimestamp(cast.Timestamp): <SpellLink Spell="@cast.Ability.Id" /> interrupted no spell.</li>
+            }
+        </ul>;
+}

@@ -41,6 +41,7 @@ namespace FellowshipAnalyzer.Core.Analysis;
 [AddAnalyzer<ChronoshiftAnalyzer>]
 [AddAnalyzer<ThroughputTracker>]
 [AddAnalyzer<AbilityTracker>]
+[AddAnalyzer<InterruptAnalyzer>]
 [AddAnalyzer<GloriousPurposeAnalyzer>]
 [AddAnalyzer<RepositoryOfFrozenLightAnalyzer>]
 [AddAnalyzer<RubyGemAnalyzer>]
