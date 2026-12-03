@@ -1,0 +1,12 @@
+query GetSeasons {
+  worldData {
+    zones {
+      id
+      name
+      frozen
+      encounters {
+        id
+      }
+    }
+  }
+}
