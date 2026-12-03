@@ -75,6 +75,32 @@ public sealed class ArdeosDotUptimeAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_ExplosivoReappliedWhileActive_KeepsOneWindowWithoutRefreshes()
+    {
+        var events = new List<Event>
+        {
+            ExplosivoCombatant(),
+            Apply(Spells.ApocalypseDot.FSLID, BossId, 1000, duration: 12000, appliedBy: Spells.ApocalypseExplosivo.FSLID),
+            Cast(Spells.Apocalypse.FSLID, 11085),
+            Cast(Spells.Apocalypse.FSLID, 21000),
+            Cast(Spells.Apocalypse.FSLID, 29417),
+            Remove(Spells.ApocalypseDot.FSLID, BossId, 41434),
+        };
+
+        var (_, analyzer) = await AnalyzeAsync(events);
+
+        var apocalypse = analyzer.For(ArdeosDots.Apocalypse);
+        apocalypse.Windows.ShouldHaveSingleItem().ShouldBe(new AuraWindow(1000, 41434));
+        apocalypse.Applications.ShouldHaveSingleItem().AppliedBy.ShouldBe(Spells.ApocalypseExplosivo.FSLID.Value);
+        apocalypse.Refreshes.ShouldBeEmpty();
+        apocalypse.EarlyClips.ShouldBeEmpty();
+        analyzer.Uptimes
+            .Where(uptime => uptime.Dot.StackMethod == StackMethod.Refresh)
+            .Select(uptime => uptime.Dot)
+            .ShouldBe([ArdeosDots.SearingBlaze]);
+    }
+
+    [Fact]
     public async Task Analyze_SearingBlazeBossUptime_MatchesSearingBlazeUptimeAnalyzer()
     {
         var effect = Spells.SearingBlazeDot.FSLID;
@@ -329,6 +355,13 @@ public sealed class ArdeosDotUptimeAnalyzerTests
         SourceId = PlayerId,
         TargetId = targetId,
         Ability = new Ability { Id = effectId },
+    };
+
+    private static CastEvent Cast(int abilityId, int timestamp) => new()
+    {
+        Timestamp = timestamp,
+        SourceId = PlayerId,
+        Ability = new Ability { Id = abilityId },
     };
 
     private static DamageEvent Tick(int effectId, int targetId, int timestamp) => new()

@@ -12,7 +12,7 @@ public static class ArdeosDots
         new(Spells.FireFrogs, Spells.FireFrogsDot, StackMethod.Accumulate),
         new(Spells.Incinerate, Spells.IncinerateDot, StackMethod.Stacking),
         new(Spells.FireBall, Spells.FireBallDot, StackMethod.Accumulate),
-        new(Spells.Apocalypse, Spells.ApocalypseDot, StackMethod.Refresh),
+        new(Spells.Apocalypse, Spells.ApocalypseDot, StackMethod.Accumulate),
     ];
 
     public static int Count => All.Count;
