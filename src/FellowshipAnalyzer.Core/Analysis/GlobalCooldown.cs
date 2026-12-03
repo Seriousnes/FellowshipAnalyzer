@@ -1,5 +1,7 @@
+using FellowshipAnalyzer.Core.Common.Spells;
 using FellowshipAnalyzer.Core.Contracts.Design;
 using FellowshipAnalyzer.Core.Events;
+using FellowshipAnalyzer.Core.UI;
 
 namespace FellowshipAnalyzer.Core.Analysis;
 
@@ -80,14 +82,18 @@ public sealed partial class GlobalCooldown(Lazy<Abilities> abilities, Lazy<Debug
 
     /// <summary>
     /// The global cooldown in milliseconds that a cast of <paramref name="spellId"/> starts at the current Haste,
-    /// or 0 when the spell has none.
+    /// or 0 when the spell has none. A spell in the spellbook has its entry's global cooldown. A weapon or relic
+    /// ability absent from the spellbook has its export global cooldown, and every other spell absent from it has none.
     /// </summary>
     /// <param name="spellId">Combat-log spell id.</param>
     /// <exception cref="InvalidOperationException">The entry's <see cref="GcdInfo"/> has neither <see cref="GcdInfo.Static"/> nor <see cref="GcdInfo.Base"/>.</exception>
     public int GetGcdDuration(int spellId)
     {
         var ability = _abilities.GetAbility(spellId);
-        if (ability is null) return 0;
+        if (ability is null)
+            return SpellRegistry.MaybeGet(spellId) is { AbilityCategory: AbilityCategory.Weapon or AbilityCategory.Relic } itemSpell
+                ? ExportGcdDuration(itemSpell)
+                : 0;
 
         if (ability.Gcd is { } gcd)
         {
@@ -106,7 +112,11 @@ public sealed partial class GlobalCooldown(Lazy<Abilities> abilities, Lazy<Debug
             return (int)Math.Round(Math.Max(minimumGcd, hasteReduced), MidpointRounding.AwayFromZero);
         }
 
-        var spell = ability.SpellFor(spellId);
+        return ExportGcdDuration(ability.SpellFor(spellId));
+    }
+
+    private int ExportGcdDuration(Spell spell)
+    {
         if (spell.GlobalCooldown is not { } seconds) return 0;
 
         var milliseconds = seconds * 1000;
@@ -118,7 +128,7 @@ public sealed partial class GlobalCooldown(Lazy<Abilities> abilities, Lazy<Debug
 
     private GlobalCooldownEvent FabricateGcdEvent(int spellId, int timestamp, int durationMs)
     {
-        var ability = _abilities.GetAbility(spellId);
+        var name = _abilities.GetAbility(spellId)?.Name ?? SpellRegistry.MaybeGet(spellId)?.Name ?? string.Empty;
         var gcdEvent = Owner.EventEmitter.FabricateEvent(new GlobalCooldownEvent
         {
             Timestamp = timestamp,
@@ -129,7 +139,7 @@ public sealed partial class GlobalCooldown(Lazy<Abilities> abilities, Lazy<Debug
             Ability = new Ability
             {
                 FSLID = spellId,
-                Name = ability?.Name ?? string.Empty,
+                Name = name,
             },
         });
         return gcdEvent;
