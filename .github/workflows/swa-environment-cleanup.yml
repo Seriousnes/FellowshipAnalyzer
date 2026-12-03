@@ -1,9 +1,7 @@
 name: Clean up Static Web Apps preview environments
 
+# Runs by hand only. Restore the push trigger on master with the Static Web Apps CI/CD workflow's.
 on:
-  push:
-    branches:
-      - master
   workflow_dispatch:
 
 permissions:

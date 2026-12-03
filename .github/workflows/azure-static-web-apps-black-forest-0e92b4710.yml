@@ -1,13 +1,15 @@
 name: Azure Static Web Apps CI/CD
 
+# Runs by hand only. To deploy every push to master again, restore these triggers:
+#
+#   push:
+#     branches:
+#       - master
+#   pull_request:
+#     types: [opened, synchronize, reopened, closed]
+#     branches:
+#       - master
 on:
-  push:
-    branches:
-      - master
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-    branches:
-      - master
   workflow_dispatch:
 
 concurrency:

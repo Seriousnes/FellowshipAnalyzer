@@ -1,0 +1,20 @@
+services:
+  api:
+    image: ghcr.io/seriousnes/fellowshipanalyzer-api:${API_TAG}
+    container_name: fellowshipanalyzer-api
+    ports:
+      - "127.0.0.1:5281:8080"
+    env_file:
+      - api.env
+    environment:
+      DOTNET_gcServer: "0"
+      DOTNET_GCHeapHardLimit: "0x10000000"
+      ASPNETCORE_URLS: "http://+:8080"
+    restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

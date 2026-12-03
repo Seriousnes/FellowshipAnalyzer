@@ -1,0 +1,37 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ACM certificate for the CloudFront distribution that serves Fellowship
+  Analyzer. CloudFront reads its certificate from us-east-1, so this stack
+  deploys there while the distribution is in the fellowshipanalyzer stack. ACM
+  validates each name through DNS records CloudFormation writes into the hosted
+  zone.
+
+Parameters:
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+    Description: Id of the Route 53 public hosted zone for the domain.
+  SiteRecordName:
+    Type: String
+    Description: Hostname of the site, for example www.fellowshipanalyzer.com.
+  ApexRecordName:
+    Type: String
+    Description: The domain's apex, for example fellowshipanalyzer.com.
+
+Resources:
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref SiteRecordName
+      SubjectAlternativeNames:
+        - !Ref ApexRecordName
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref SiteRecordName
+          HostedZoneId: !Ref HostedZoneId
+        - DomainName: !Ref ApexRecordName
+          HostedZoneId: !Ref HostedZoneId
+
+Outputs:
+  CertificateArn:
+    Description: Certificate the CloudFront distribution presents for the site and the apex.
+    Value: !Ref Certificate
