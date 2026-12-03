@@ -8,6 +8,7 @@ using FellowshipAnalyzer.Api.Server;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddApiDefaults();
+builder.AddCloudWatchLogs();
 
 builder.Services.AddFellowshipLogsApi(
     builder.Configuration,
@@ -24,6 +25,8 @@ builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client());
 builder.Services.AddSingleton<IPersistentCache, S3PersistentCache>();
 
 var app = builder.Build();
+
+app.UseRequestLog();
 
 app.MapHealthChecks("/health");
 app.MapFellowshipApiEndpoints();
