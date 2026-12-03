@@ -651,10 +651,6 @@
       "id": 1052,
       "kind": "ability"
     },
-    "RisingSpirit": {
-      "id": 3115,
-      "kind": "effect"
-    },
     "SafeHavenDamageReductionBuff": {
       "icon": "T_Mosse_LinkCD"
     },
@@ -682,10 +678,6 @@
     },
     "SchismHammerStorm": {
       "id": 1747,
-      "kind": "effect"
-    },
-    "RisingSpirit": {
-      "id": 3115,
       "kind": "effect"
     },
     "KillEmAllBuff": {
@@ -755,6 +747,10 @@
     },
     "SpiritOfHeroismXavian": {
       "id": 2662,
+      "kind": "effect"
+    },
+    "RisingSpirit": {
+      "id": 3115,
       "kind": "effect"
     },
     "RuneRush": {

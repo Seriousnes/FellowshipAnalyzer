@@ -5,6 +5,7 @@ using Shouldly;
 
 using Xunit;
 
+using CoreSpells = FellowshipAnalyzer.Core.Common.Spells.Spells;
 using Spells = FellowshipAnalyzer.Core.Common.Spells.Sylvie.Spells;
 
 using static FellowshipAnalyzer.Heroes.Sylvie.Tests.Analysis.SylvieAnalysisFixture;
@@ -79,9 +80,9 @@ public sealed class PricklyVineAnalyzerTests
     public async Task EachRisingSpiritGainOnThePlayerSpawnsOneVine()
     {
         var parser = await Analyze(
-            ApplyBuff(PullStart + 1_000, Spells.RisingSpirit, PlayerId),
-            ApplyBuffStack(PullStart + 2_000, Spells.RisingSpirit, PlayerId, 2),
-            ApplyBuffStack(PullStart + 3_000, Spells.RisingSpirit, PlayerId, 3));
+            ApplyBuff(PullStart + 1_000, CoreSpells.RisingSpirit, PlayerId),
+            ApplyBuffStack(PullStart + 2_000, CoreSpells.RisingSpirit, PlayerId, 2),
+            ApplyBuffStack(PullStart + 3_000, CoreSpells.RisingSpirit, PlayerId, 3));
 
         var analyzer = parser.PricklyVineAnalyzers.ShouldHaveSingleItem().Analyzer;
 
@@ -190,7 +191,7 @@ public sealed class PricklyVineAnalyzerTests
             CombatantWithLegendary(Legendaries.UnrelentingThicket.Id),
             Cast(PullStart + 1_000, Spells.PricklyVine),
             Cast(PullStart + 2_000, Spells.PricklyVine),
-            ApplyBuff(PullStart + 3_000, Spells.RisingSpirit, PlayerId),
+            ApplyBuff(PullStart + 3_000, CoreSpells.RisingSpirit, PlayerId),
             Cast(PullStart + 4_000, Spells.FluttercallJubilee),
             Cast(PullStart + 5_000, Spells.IronleafWard, PlayerId));
 

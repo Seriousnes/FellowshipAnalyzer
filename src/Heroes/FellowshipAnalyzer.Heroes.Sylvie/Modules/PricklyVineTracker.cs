@@ -2,6 +2,8 @@ using FellowshipAnalyzer.Core.Analysis;
 using FellowshipAnalyzer.Core.Common.Spells.Sylvie;
 using FellowshipAnalyzer.Core.Events;
 
+using CoreSpells = FellowshipAnalyzer.Core.Common.Spells.Spells;
+
 namespace FellowshipAnalyzer.Heroes.Sylvie.Modules;
 
 public sealed partial class PricklyVineTracker : Analyzer
@@ -32,10 +34,10 @@ public sealed partial class PricklyVineTracker : Analyzer
         Spawn(castEvent.Timestamp, PricklyVineSource.UnrelentingThicket, (int)LegendaryTuning.UnrelentingThicket.NumberTurretsSpawned);
     }
 
-    [On<ApplyBuffEvent>(By = Actor.Player, To = Actor.Player, Spell = nameof(Spells.RisingSpirit))]
+    [On<ApplyBuffEvent>(By = Actor.Player, To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
     private void OnSpiritRefund(ApplyBuffEvent buffEvent) => Spawn(buffEvent.Timestamp, PricklyVineSource.SpiritRefund, 1);
 
-    [On<ApplyBuffStackEvent>(By = Actor.Player, To = Actor.Player, Spell = nameof(Spells.RisingSpirit))]
+    [On<ApplyBuffStackEvent>(By = Actor.Player, To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
     private void OnSpiritRefundStack(ApplyBuffStackEvent buffEvent) => Spawn(buffEvent.Timestamp, PricklyVineSource.SpiritRefund, 1);
 
     [On<CastEvent>(By = Actor.Player, Spell = nameof(Spells.EnfeeblingRootsap))]
