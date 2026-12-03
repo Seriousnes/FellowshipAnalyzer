@@ -185,3 +185,4 @@ dotnet run --project src/FellowshipAnalyzer.AppHost/FellowshipAnalyzer.AppHost.c
 ## Acknowledgements
 
 FellowshipAnalyzer would not exist without [WoWAnalyzer](https://github.com/WoWAnalyzer/WoWAnalyzer). It is a C# and Blazor WebAssembly port of WoWAnalyzer for Fellowship: many of the analysis patterns, module structures, guide and statistics concepts, and the overall event-driven design used here are adapted from that project. FellowshipAnalyzer is licensed under the [GNU Affero General Public License v3.0](LICENSE), the same license as WoWAnalyzer. See [NOTICE.md](NOTICE.md) for full credits.
+
