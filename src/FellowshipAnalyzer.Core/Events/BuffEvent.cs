@@ -5,12 +5,16 @@ using FellowshipAnalyzer.Core.Common.Spells;
 namespace FellowshipAnalyzer.Core.Events;
 
 /// <summary>Base type for the apply, refresh, remove, and stack-change events raised for buffs and debuffs.</summary>
-public abstract class BuffEvent : Event, IAbilityEvent, IHasTargetWithInstanceEvent, IHasSourceWithInstanceEvent
+public abstract class BuffEvent : Event, IAbilityEvent, IExtraAbilityEvent, IHasTargetWithInstanceEvent, IHasSourceWithInstanceEvent
 {
     /// <summary>The ability associated with this buff or debuff.</summary>
     public virtual Ability Ability { get; set; } = new();
     /// <summary>The FSLID identifying <see cref="Ability"/> in the FellowshipLogs game data.</summary>
     public virtual FSLID AbilityGameId { get; set; }
+    /// <summary>The ability that applied this buff or debuff, or <c>null</c> when the log names none.</summary>
+    public virtual Ability? ExtraAbility { get; set; }
+    /// <summary>The FSLID identifying <see cref="ExtraAbility"/> in the FellowshipLogs game data. 0 when the log names no applying ability.</summary>
+    public virtual FSLID ExtraAbilityGameId { get; set; }
     /// <summary>Disambiguates the target when multiple copies of the same enemy share <see cref="TargetId"/>.</summary>
     public virtual int? TargetInstance { get; set; }
     /// <summary>The unique id of the actor the buff or debuff is applied to.</summary>
