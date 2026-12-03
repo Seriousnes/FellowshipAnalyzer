@@ -1,8 +1,8 @@
 # Deploys Fellowship Analyzer to AWS: the Blazor WebAssembly site to S3 behind CloudFront, and the API to its container
-# on the Lightsail instance, which CloudFront serves at /api/*. deploy/aws/provision.ps1 creates the AWS resources and
-# writes the repository variables this workflow reads (AWS_REGION, AWS_PUBLISH_ROLE_ARN, SITE_BUCKET, CACHE_BUCKET,
-# DISTRIBUTION_ID) and the API_SERVER_AWS_* secrets. The other secrets are SSH_PRIVATE_KEY and SSH_KNOWN_HOSTS for the
-# instance, and FELLOWSHIPLOGS_CLIENT_ID and FELLOWSHIPLOGS_CLIENT_SECRET for the API.
+# on the Lightsail instance, which CloudFront serves at /api/*. It reads the repository variables AWS_REGION,
+# AWS_PUBLISH_ROLE_ARN, SITE_BUCKET, CACHE_BUCKET and DISTRIBUTION_ID, and the secrets API_SERVER_AWS_ACCESS_KEY_ID,
+# API_SERVER_AWS_SECRET_ACCESS_KEY, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, FELLOWSHIPLOGS_CLIENT_ID and
+# FELLOWSHIPLOGS_CLIENT_SECRET.
 name: Deploy to AWS
 
 on:

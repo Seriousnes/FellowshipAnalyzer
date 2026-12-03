@@ -33,7 +33,6 @@ public sealed class BlobPersistentCache : IPersistentCache
         _logger = logger;
         _containers = new Dictionary<CachePartition, Lazy<Task<BlobContainerClient>>>
         {
-            [CachePartition.GameData] = MakeLazy(CachePartition.GameData),
             [CachePartition.Metadata] = MakeLazy(CachePartition.Metadata),
             [CachePartition.Events] = MakeLazy(CachePartition.Events),
         };

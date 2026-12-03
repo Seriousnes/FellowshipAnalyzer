@@ -7,9 +7,6 @@ namespace FellowshipAnalyzer.Api.Core.Caching;
 /// </summary>
 public sealed class BlobPersistentCacheOptions
 {
-    /// <summary>Container for game-data entries (Hot tier).</summary>
-    public string GameDataContainer { get; set; } = "gamedata";
-
     /// <summary>Container for report metadata entries (Hot tier).</summary>
     public string MetadataContainer { get; set; } = "metadata";
 
@@ -18,7 +15,6 @@ public sealed class BlobPersistentCacheOptions
 
     internal string ContainerName(CachePartition partition) => partition switch
     {
-        CachePartition.GameData => GameDataContainer,
         CachePartition.Metadata => MetadataContainer,
         CachePartition.Events => EventsContainer,
         _ => throw new ArgumentOutOfRangeException(nameof(partition), partition, "Unknown cache partition.")

@@ -7,12 +7,6 @@ namespace FellowshipAnalyzer.Api.Core.Caching;
 public enum CachePartition
 {
     /// <summary>
-    /// Game data (abilities, talent trees, etc.) that changes only on patch.
-    /// Maps to the <c>gamedata</c> container (Hot tier).
-    /// </summary>
-    GameData,
-
-    /// <summary>
     /// Report metadata - <see cref="FellowshipAnalyzer.Core.FellowshipLogs.AnalysisPreload"/>
     /// and <see cref="FellowshipAnalyzer.Core.FellowshipLogs.CharacterReports"/>.
     /// Maps to the <c>metadata</c> container (Hot tier).

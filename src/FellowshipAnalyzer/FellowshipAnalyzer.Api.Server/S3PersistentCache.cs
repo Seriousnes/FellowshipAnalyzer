@@ -129,7 +129,6 @@ public sealed class S3PersistentCache(IAmazonS3 s3, S3PersistentCacheOptions opt
     private string ObjectKey(CachePartition partition, string key)
         => partition switch
         {
-            CachePartition.GameData => $"{options.Containers.GameDataContainer}/{key}",
             CachePartition.Metadata => $"{options.Containers.MetadataContainer}/{key}",
             CachePartition.Events => $"{options.Containers.EventsContainer}/{key}",
             _ => throw new ArgumentOutOfRangeException(nameof(partition), partition, "Unknown cache partition."),

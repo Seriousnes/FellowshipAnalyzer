@@ -90,10 +90,6 @@ Resources:
             Status: Enabled
             Prefix: metadata/
             ExpirationInDays: 35
-          - Id: gamedata-longlived
-            Status: Enabled
-            Prefix: gamedata/
-            ExpirationInDays: 180
 
   SiteCachePolicy:
     Type: AWS::CloudFront::CachePolicy
