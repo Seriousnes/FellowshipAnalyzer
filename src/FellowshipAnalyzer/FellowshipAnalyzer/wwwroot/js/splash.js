@@ -159,15 +159,43 @@
         console.error(err);
     }
 
-    function startBlazor() {
-        if (typeof window.Blazor === 'undefined' || typeof window.Blazor.start !== 'function') {
-            window.setTimeout(startBlazor, 25);
-            return;
-        }
+    function bundleAddress() {
+        var meta = document.querySelector('meta[name="fa-bundle"]');
+        return meta && meta.content ? meta.content : null;
+    }
 
+    function loadBundleResources(address) {
+        setStatus('Downloading Fellowship Analyzer…');
+        return import('./bundle.js').then(function (module) {
+            return module.loadBundle(new URL(address, document.baseURI).href, {
+                cache: 'force-cache',
+                progress: function (loaded, total) {
+                    if (total) setProgress((loaded / total) * 100);
+                }
+            }).then(function (files) {
+                setProgress(100);
+                setStatus('Initialising…');
+                return function (type, name, defaultUri) {
+                    if (type === 'dotnetjs') return null;
+                    var response = module.bundledResponse(files, name, defaultUri);
+                    return response ? Promise.resolve(response) : undefined;
+                };
+            });
+        }).catch(function (err) {
+            if (err && err.kind === 'status' && err.answer && err.answer.code === 404) {
+                setStatus('A new version is available. Reload the page.');
+            } else {
+                setStatus('Could not finish loading. Try reloading the page.');
+            }
+            console.error('Failed to load ' + address, err);
+            throw err;
+        });
+    }
+
+    function start(resourceLoader) {
         var options = {
-            loadBootResource: loadBootResource,
-            webAssembly: { loadBootResource: loadBootResource }
+            loadBootResource: resourceLoader,
+            webAssembly: { loadBootResource: resourceLoader }
         };
 
         try {
@@ -178,6 +206,21 @@
         } catch (err) {
             reportError(err);
         }
+    }
+
+    function startBlazor() {
+        if (typeof window.Blazor === 'undefined' || typeof window.Blazor.start !== 'function') {
+            window.setTimeout(startBlazor, 25);
+            return;
+        }
+
+        var address = bundleAddress();
+        if (!address) {
+            start(loadBootResource);
+            return;
+        }
+
+        loadBundleResources(address).then(start, function () { });
     }
 
     window.faSplash = {

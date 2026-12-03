@@ -3,6 +3,7 @@
     <Project Path="src/FellowshipAnalyzer/FellowshipAnalyzer.Api.Core/FellowshipAnalyzer.Api.Core.csproj" />
     <Project Path="src/FellowshipAnalyzer/FellowshipAnalyzer.Api.GraphQL/FellowshipAnalyzer.Api.GraphQL.csproj" />
     <Project Path="src/FellowshipAnalyzer/FellowshipAnalyzer.Api/FellowshipAnalyzer.Api.csproj" />
+    <Project Path="src/FellowshipAnalyzer/FellowshipAnalyzer.Api.Server/FellowshipAnalyzer.Api.Server.csproj" />
     <Project Path="src/FellowshipAnalyzer/FellowshipAnalyzer.DevApi/FellowshipAnalyzer.DevApi.csproj" />
   </Folder>
   <Folder Name="/App/">

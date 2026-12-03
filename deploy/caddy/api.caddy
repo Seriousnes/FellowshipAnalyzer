@@ -1,0 +1,26 @@
+api.fellowshipanalyzer.com {
+	# CloudFront's X-Forwarded-For starts with the viewer, which the API's rate limiter partitions on.
+	reverse_proxy 127.0.0.1:5281 {
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+	}
+
+	log {
+		output file /var/log/caddy/fellowshipanalyzer-api.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+			}
+		}
+	}
+}

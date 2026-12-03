@@ -1,0 +1,210 @@
+# Deploys Fellowship Analyzer to AWS: the Blazor WebAssembly site to S3 behind CloudFront, and the API to its container
+# on the Lightsail instance, which CloudFront serves at /api/*. deploy/aws/provision.ps1 creates the AWS resources and
+# writes the repository variables this workflow reads (AWS_REGION, AWS_PUBLISH_ROLE_ARN, SITE_BUCKET, CACHE_BUCKET,
+# DISTRIBUTION_ID) and the API_SERVER_AWS_* secrets. The other secrets are SSH_PRIVATE_KEY and SSH_KNOWN_HOSTS for the
+# instance, and FELLOWSHIPLOGS_CLIENT_ID and FELLOWSHIPLOGS_CLIENT_SECRET for the API.
+name: Deploy to AWS
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-aws
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  IMAGE: ghcr.io/seriousnes/fellowshipanalyzer-api
+  REMOTE: ubuntu@foundry.seriousnes.com
+  REMOTE_DIR: /opt/fellowshipanalyzer
+  HEALTH_URL: https://api.fellowshipanalyzer.com/health
+
+jobs:
+  site:
+    name: Publish the site
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve .NET SDK version
+        id: dotnet
+        run: echo "version=$(dotnet --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache wasm-tools workload
+        id: cache-wasm-tools
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.dotnet/sdk-manifests
+            ~/.dotnet/packs
+            ~/.dotnet/metadata
+            ~/.dotnet/library-packs
+          key: dotnet-workload-wasm-tools-${{ runner.os }}-${{ steps.dotnet.outputs.version }}
+
+      - name: Install wasm-tools workload
+        if: steps.cache-wasm-tools.outputs.cache-hit != 'true'
+        run: dotnet workload install wasm-tools --skip-manifest-update
+
+      - name: Publish Blazor WebAssembly (standalone)
+        run: >-
+          dotnet publish src/FellowshipAnalyzer/FellowshipAnalyzer/FellowshipAnalyzer.csproj
+          -c Release
+          -o publish/static
+
+      - name: Bundle the runtime's files
+        run: dotnet run src/FellowshipAnalyzer.Tools/bundle-browser-app.cs -- publish/static/wwwroot
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PUBLISH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload the site
+        env:
+          BUCKET: ${{ vars.SITE_BUCKET }}
+          SITE: publish/static/wwwroot
+        run: |
+          set -euo pipefail
+          find "$SITE" -type f \( -name '*.br' -o -name '*.gz' \) ! -name 'fellowshipanalyzer.*.tar.gz' -delete
+          rm -f "$SITE/staticwebapp.config.json"
+          bundle=$(cd "$SITE" && ls _framework/fellowshipanalyzer.*.tar.gz)
+          aws s3 cp "$SITE/$bundle" "s3://$BUCKET/$bundle" \
+            --content-type application/gzip --cache-control 'public, max-age=31536000, immutable' --only-show-errors
+          aws s3 sync "$SITE" "s3://$BUCKET/" --exclude index.html --exclude "$bundle" \
+            --cache-control no-cache --only-show-errors
+          aws s3 cp "$SITE/index.html" "s3://$BUCKET/index.html" \
+            --content-type 'text/html; charset=utf-8' --cache-control no-cache --only-show-errors
+          aws s3 sync "$SITE" "s3://$BUCKET/" --delete --size-only --only-show-errors
+          echo "Published $bundle and $(find "$SITE" -type f | wc -l) file(s) to s3://$BUCKET/."
+
+      - name: Invalidate the CloudFront cache
+        env:
+          DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*' --query Invalidation.Id --output text
+
+  api:
+    name: Deploy the API
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish the API server
+        run: >-
+          dotnet publish src/FellowshipAnalyzer/FellowshipAnalyzer.Api.Server/FellowshipAnalyzer.Api.Server.csproj
+          -c Release
+          -o publish/api-server
+
+      - name: Name the image tag
+        id: image
+        run: echo "tag=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Sign in to the registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v7
+        with:
+          context: publish/api-server
+          file: src/FellowshipAnalyzer/FellowshipAnalyzer.Api.Server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}
+
+      - name: Open the connection to the server
+        env:
+          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+
+      - name: Write the compose file and the environment
+        env:
+          CLIENT_ID: ${{ secrets.FELLOWSHIPLOGS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.FELLOWSHIPLOGS_CLIENT_SECRET }}
+          CACHE_BUCKET: ${{ vars.CACHE_BUCKET }}
+          REGION: ${{ vars.AWS_REGION }}
+          KEY_ID: ${{ secrets.API_SERVER_AWS_ACCESS_KEY_ID }}
+          SECRET: ${{ secrets.API_SERVER_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          umask 077
+          {
+            printf 'FellowshipLogs__ClientId=%s\n' "$CLIENT_ID"
+            printf 'FellowshipLogs__ClientSecret=%s\n' "$CLIENT_SECRET"
+            printf 'S3Cache__Bucket=%s\n' "$CACHE_BUCKET"
+            printf 'AWS_REGION=%s\n' "$REGION"
+            printf 'AWS_ACCESS_KEY_ID=%s\n' "$KEY_ID"
+            printf 'AWS_SECRET_ACCESS_KEY=%s\n' "$SECRET"
+          } > api.env
+          scp -o BatchMode=yes api.env deploy/compose.yaml "$REMOTE:$REMOTE_DIR/"
+          rm api.env
+
+      - name: Pull the image onto the server
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          printf '%s' "$TOKEN" | ssh -o BatchMode=yes "$REMOTE" \
+            "docker login ghcr.io -u '$ACTOR' --password-stdin && docker pull '$IMAGE:$TAG' && docker logout ghcr.io"
+
+      - name: Start the container
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+        run: ssh -o BatchMode=yes "$REMOTE" bash -s -- "$TAG" < deploy/server/start.sh
+
+      - name: Wait for the API to answer
+        run: |
+          deadline=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$HEALTH_URL" || true)
+            if [ "$code" = "200" ]; then
+              echo "The API answered 200 from $HEALTH_URL."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "The API did not answer 200 from $HEALTH_URL within 120 seconds." >&2
+          ssh -o BatchMode=yes "$REMOTE" "cd $REMOTE_DIR && docker compose logs --tail 80" >&2
+          exit 1
+
+      - name: Prune old images from the server
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+        run: ssh -o BatchMode=yes "$REMOTE" bash -s -- "$IMAGE" "$TAG" < deploy/server/prune.sh

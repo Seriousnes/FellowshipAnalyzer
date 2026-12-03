@@ -1,0 +1,355 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Fellowship Analyzer on AWS. A private S3 bucket holds the Blazor WebAssembly
+  site, and one CloudFront distribution serves it, with /api/* sent to the API
+  container on the Lightsail instance at the API hostname. A second private
+  bucket is the API's persistent cache. GitHub Actions publishes through an
+  OIDC role, and the API server reads and writes the cache as an IAM user. The
+  site and apex hostnames are the distribution's aliases; their Route 53
+  records are outside this stack.
+
+Parameters:
+  SiteBucketName:
+    Type: String
+    Default: fellowshipanalyzer-site
+    Description: Name of the private S3 bucket that holds the site.
+  CacheBucketName:
+    Type: String
+    Default: fellowshipanalyzer-api-cache
+    Description: Name of the private S3 bucket that holds the API's persistent cache.
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+    Description: Id of the Route 53 public hosted zone for the domain.
+  SiteRecordName:
+    Type: String
+    Description: Hostname of the site, for example www.fellowshipanalyzer.com.
+  ApexRecordName:
+    Type: String
+    Description: The domain's apex, for example fellowshipanalyzer.com. CloudFront redirects it to the site hostname.
+  ApiRecordName:
+    Type: String
+    Description: Hostname of the API container on the Lightsail instance, for example api.fellowshipanalyzer.com.
+  CertificateArn:
+    Type: String
+    Description: ARN of the us-east-1 ACM certificate for the site and apex hostnames.
+  Ipv4:
+    Type: String
+    Description: IPv4 address of the Lightsail instance that runs the API.
+  Ipv6:
+    Type: String
+    Description: IPv6 address of the Lightsail instance that runs the API.
+  GitHubRepository:
+    Type: String
+    Default: Seriousnes/FellowshipAnalyzer
+    Description: owner/name of the repository whose master branch publishes the site.
+  GitHubOidcProviderArn:
+    Type: String
+    Default: ""
+    Description: ARN of the account's token.actions.githubusercontent.com OIDC provider. Empty creates one.
+
+Conditions:
+  CreateOidcProvider: !Equals [!Ref GitHubOidcProviderArn, ""]
+
+Resources:
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref SiteBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  CacheBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref CacheBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: abort-incomplete-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  SiteCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub "${AWS::StackName}-site"
+        Comment: Cache each file for as long as its Cache-Control asks. no-cache files are revalidated on every request.
+        DefaultTTL: 86400
+        MinTTL: 0
+        MaxTTL: 31536000
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingBrotli: true
+          EnableAcceptEncodingGzip: true
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  SiteHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-site-headers"
+        Comment: The security headers the Static Web Apps site sends.
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            Override: true
+            ReferrerPolicy: strict-origin-when-cross-origin
+
+  SiteRouting:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "${AWS::StackName}-site-routing"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Redirects the apex to the site hostname, and serves index.html for every app route.
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub |
+        function handler(event) {
+          var request = event.request;
+          var host = request.headers.host ? request.headers.host.value : '';
+          if (host === '${ApexRecordName}') {
+            var query = Object.keys(request.querystring).map(function (name) {
+              var value = request.querystring[name].value;
+              return value ? name + '=' + value : name;
+            }).join('&');
+            return {
+              statusCode: 301,
+              statusDescription: 'Moved Permanently',
+              headers: {
+                location: { value: 'https://${SiteRecordName}' + request.uri + (query ? '?' + query : '') }
+              }
+            };
+          }
+          var last = request.uri.substring(request.uri.lastIndexOf('/') + 1);
+          if (last.indexOf('.') === -1) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Sub "Fellowship Analyzer (${AWS::StackName})"
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_All
+        DefaultRootObject: index.html
+        Aliases:
+          - !Ref SiteRecordName
+          - !Ref ApexRecordName
+        ViewerCertificate:
+          AcmCertificateArn: !Ref CertificateArn
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        Origins:
+          - Id: Site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+          - Id: Api
+            DomainName: !Ref ApiRecordName
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+        DefaultCacheBehavior:
+          TargetOriginId: Site
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          CachePolicyId: !Ref SiteCachePolicy
+          ResponseHeadersPolicyId: !Ref SiteHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SiteRouting.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: Api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+              - PUT
+              - PATCH
+              - POST
+              - DELETE
+            CachedMethods:
+              - GET
+              - HEAD
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "arn:aws:s3:::${SiteBucketName}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+          - Sid: AllowCloudFrontServicePrincipalList
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:ListBucket
+            Resource: !Sub "arn:aws:s3:::${SiteBucketName}"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  PublishRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: fellowshipanalyzer-publish
+      Description: GitHub Actions on the master branch publishes the site with this role.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateOidcProvider, !Ref GitHubOidcProvider, !Ref GitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepository}:ref:refs/heads/master"
+      Policies:
+        - PolicyName: publish-site
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ListBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:aws:s3:::${SiteBucketName}"
+              - Sid: WriteObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "arn:aws:s3:::${SiteBucketName}/*"
+              - Sid: Invalidate
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  ServerUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: fellowshipanalyzer-api-server
+      Policies:
+        - PolicyName: read-write-cache
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ListBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:aws:s3:::${CacheBucketName}"
+              - Sid: Objects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "arn:aws:s3:::${CacheBucketName}/*"
+
+  ApiIpv4Record:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref ApiRecordName
+      Type: A
+      TTL: "300"
+      ResourceRecords:
+        - !Ref Ipv4
+
+  ApiIpv6Record:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref ApiRecordName
+      Type: AAAA
+      TTL: "300"
+      ResourceRecords:
+        - !Ref Ipv6
+
+Outputs:
+  DistributionDomainName:
+    Description: CloudFront domain that serves the site. The site and apex Route 53 records alias to it at cutover.
+    Value: !GetAtt Distribution.DomainName
+  DistributionId:
+    Description: CloudFront distribution id, which the deploy workflow invalidates.
+    Value: !Ref Distribution
+  SiteBucketName:
+    Description: Name of the S3 bucket that holds the site.
+    Value: !Ref SiteBucket
+  CacheBucketName:
+    Description: Name of the S3 bucket that holds the API's persistent cache.
+    Value: !Ref CacheBucket
+  PublishRoleArn:
+    Description: Role the deploy workflow assumes to publish the site.
+    Value: !GetAtt PublishRole.Arn
+  ServerUserName:
+    Description: IAM user the API server reads and writes the cache with.
+    Value: !Ref ServerUser
