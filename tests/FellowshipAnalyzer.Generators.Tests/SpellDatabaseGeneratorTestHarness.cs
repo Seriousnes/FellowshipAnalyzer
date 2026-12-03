@@ -91,6 +91,7 @@ internal static class SpellDatabaseGeneratorTestHarness
                 public double? GlobalCooldown { get; init; }
                 public bool? GlobalCooldownScalesWithHaste { get; init; }
                 public ChargeGrant? ChargeGrant { get; init; }
+                public bool? InterruptsSpell { get; init; }
                 public int? Range { get; init; }
                 public int Charges { get; init; } = 1;
                 public double? CastDuration { get; init; }

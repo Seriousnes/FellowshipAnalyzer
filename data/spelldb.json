@@ -760,7 +760,6 @@
       "id": 1581,
       "name": "Fire Ball",
       "icon": "Firemage_Inferno",
-      "cooldown": 30,
       "radius": 500
     },
     "FireBallCharge": {
@@ -786,7 +785,6 @@
       "id": 1565,
       "name": "Fire Ball",
       "icon": "Firemage_Inferno",
-      "cooldown": 30,
       "radius": 500
     },
     "FireBallTalentCastedDotBoostProjectileBonusBuff": {
@@ -999,6 +997,7 @@
       "abilityCategory": "Utility",
       "cooldown": 20,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 3000
     },
     "ScorchInterrupt": {
@@ -1122,6 +1121,7 @@
       "abilityCategory": "Utility",
       "cooldown": 20,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 3000
     },
     "DisruptInterrupt": {
@@ -1771,6 +1771,7 @@
       "abilityCategory": "Utility",
       "cooldown": 16,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 500
     },
     "JawbreakerInterrupt": {
@@ -2010,6 +2011,7 @@
       "abilityCategory": "Utility",
       "cooldown": 12,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 500
     },
     "BashInterrupt": {
@@ -2744,6 +2746,7 @@
       "abilityCategory": "Utility",
       "cooldown": 16,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 500
     },
     "KickInterrupt": {
@@ -3396,6 +3399,7 @@
       "abilityCategory": "Utility",
       "cooldown": 12,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 500
     },
     "StaggerInterrupt": {
@@ -3631,6 +3635,7 @@
       "abilityCategory": "Utility",
       "cooldown": 20,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 3000
     },
     "BrainFreezeInterrupt": {
@@ -4981,6 +4986,7 @@
       "abilityCategory": "Utility",
       "cooldown": 16,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 550
     },
     "PummelInterrupt": {
@@ -5156,7 +5162,6 @@
       "name": "Wild Swing",
       "icon": "T_Ink_Wildswing",
       "abilityCategory": "Basic",
-      "cooldown": 1.5,
       "globalCooldown": 1.5,
       "globalCooldownScalesWithHaste": true,
       "castTimeScalesWithHaste": true,
@@ -5902,6 +5907,7 @@
       "abilityCategory": "Utility",
       "cooldown": 12,
       "castTimeScalesWithHaste": true,
+      "interruptsSpell": true,
       "range": 500
     },
     "InterruptInterrupt": {
@@ -6213,7 +6219,6 @@
       "name": "Sanguine Claws",
       "icon": "T_Nhance_RPG_Icons_BloodRitual",
       "school": "Physical",
-      "cooldown": 32,
       "range": 300,
       "radius": 700
     },
@@ -6691,6 +6696,7 @@
       "icon": "T_CurseWeak",
       "abilityCategory": "Relic",
       "cooldown": 90,
+      "interruptsSpell": true,
       "range": 3000
     },
     "InterjectSpellInterrupt": {
@@ -10987,6 +10993,7 @@
       ]
     },
     "20": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "HasteRating",
@@ -10996,6 +11003,7 @@
       ]
     },
     "26": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownReduction",
@@ -11015,6 +11023,7 @@
     },
     "44": {
       "duration": 40,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11025,6 +11034,7 @@
     },
     "80": {
       "duration": 6,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11035,6 +11045,7 @@
     },
     "102": {
       "duration": 15,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11050,6 +11061,7 @@
       ]
     },
     "106": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11150,6 +11162,7 @@
     },
     "587": {
       "duration": 12,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11182,6 +11195,7 @@
     },
     "719": {
       "duration": 6,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11216,6 +11230,7 @@
       ]
     },
     "894": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11225,6 +11240,7 @@
       ]
     },
     "939": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11255,6 +11271,7 @@
     },
     "1350": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11265,6 +11282,7 @@
     },
     "1869": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11311,6 +11329,7 @@
     },
     "1939": {
       "duration": 10,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11321,6 +11340,7 @@
     },
     "1940": {
       "duration": 10,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11370,6 +11390,7 @@
       ]
     },
     "1963": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownReduction",
@@ -11379,6 +11400,7 @@
       ]
     },
     "1964": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownReduction",
@@ -11389,6 +11411,7 @@
     },
     "1994": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11408,6 +11431,7 @@
     },
     "2112": {
       "duration": 8,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "HasteRating",
@@ -11424,6 +11448,7 @@
     },
     "2122": {
       "duration": 12,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11451,6 +11476,7 @@
     },
     "2159": {
       "duration": 30,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "HasteRating",
@@ -11467,6 +11493,7 @@
     },
     "2221": {
       "duration": 60,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11477,6 +11504,7 @@
     },
     "2253": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11487,6 +11515,7 @@
     },
     "2277": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11506,6 +11535,7 @@
     },
     "2314": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11522,6 +11552,7 @@
       ]
     },
     "2316": {
+      "maxStacks": 1,
       "cooldownAccelerations": [
         {
           "ability": 1304,
@@ -11551,6 +11582,7 @@
     },
     "2612": {
       "duration": 6,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11561,6 +11593,7 @@
     },
     "2662": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11570,6 +11603,7 @@
       ]
     },
     "2703": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11588,6 +11622,7 @@
     },
     "2744": {
       "duration": 15,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11597,6 +11632,7 @@
       ]
     },
     "2753": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11607,6 +11643,7 @@
     },
     "2820": {
       "duration": 0.5,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11616,6 +11653,7 @@
       ]
     },
     "2822": {
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11636,6 +11674,7 @@
     },
     "2932": {
       "duration": 15,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11685,6 +11724,7 @@
     },
     "3119": {
       "duration": 15,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11705,6 +11745,7 @@
     },
     "3184": {
       "duration": 14,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11721,6 +11762,7 @@
     },
     "3189": {
       "duration": 8,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
@@ -11730,6 +11772,7 @@
     },
     "3216": {
       "duration": 3,
+      "maxStacks": 1,
       "cooldownAccelerations": [
         {
           "ability": 2295,
@@ -11739,6 +11782,7 @@
     },
     "3266": {
       "duration": 0.5,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "CooldownRecovery",
@@ -11749,6 +11793,7 @@
     },
     "3270": {
       "duration": 20,
+      "maxStacks": 1,
       "modifiers": [
         {
           "attribute": "Haste",
