@@ -88,6 +88,7 @@ public class Abilities : CoreAbilities
         {
             PrimarySpell = Spells.CureAilment,
             Category = SpellCategory.Utility,
+            CooldownStartsOnDispel = true,
         },
         new()
         {

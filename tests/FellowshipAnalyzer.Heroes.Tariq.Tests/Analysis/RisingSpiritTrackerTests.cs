@@ -11,7 +11,7 @@ using Shouldly;
 
 using Xunit;
 
-using TariqSpells = FellowshipAnalyzer.Core.Common.Spells.Tariq.Spells;
+using CoreSpells = FellowshipAnalyzer.Core.Common.Spells.Spells;
 
 namespace FellowshipAnalyzer.Heroes.Tariq.Tests.Analysis;
 
@@ -20,7 +20,7 @@ public sealed class RisingSpiritTrackerTests
     private const int PlayerId = 7;
     private const int DungeonEnd = 100_000;
 
-    private static readonly int RisingSpiritId = TariqSpells.RisingSpirit.FSLID;
+    private static readonly int RisingSpiritId = CoreSpells.RisingSpirit.FSLID;
 
     [Fact]
     public async Task Analyze_RisingSpirit_MeasuresUptimeOverTheDungeon()

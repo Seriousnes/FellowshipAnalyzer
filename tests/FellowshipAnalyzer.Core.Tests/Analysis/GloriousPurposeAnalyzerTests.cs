@@ -1,4 +1,5 @@
 using FellowshipAnalyzer.Core.Analysis;
+using FellowshipAnalyzer.Core.Common;
 using FellowshipAnalyzer.Core.Common.Items;
 using FellowshipAnalyzer.Core.Common.Spells;
 using FellowshipAnalyzer.Core.Events;
@@ -11,6 +12,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 using Xunit;
+
+using RimeSpells = FellowshipAnalyzer.Core.Common.Spells.Rime.Spells;
+using TariqSpells = FellowshipAnalyzer.Core.Common.Spells.Tariq.Spells;
 
 namespace FellowshipAnalyzer.Core.Tests.Analysis;
 
@@ -25,6 +29,8 @@ public sealed partial class GloriousPurposeAnalyzerTests
     private const int PlayerId = 7;
     private const int BigCdId = 500;
     private const int BigCdSeconds = 30;
+    private const int HasteBuffId = 8886;
+    private const double BuffHaste = 0.30;
 
     private static readonly ReportDungeon TestDungeon =
         new(Id: 0, Name: "", EncounterId: 0, Kill: null,
@@ -268,6 +274,73 @@ public sealed partial class GloriousPurposeAnalyzerTests
         Assert.Empty(parser.GetModule<GloriousPurposeAnalyzer>()!.RecoveryByAbility);
     }
 
+    /// <summary>
+    /// An ability whose duration scales off Haste and whose time rate scales off Cooldown Recovery recharges
+    /// in a third of the time inside the buff that it takes outside it at the same Haste.
+    /// </summary>
+    [Fact]
+    public async Task DuringTheBuff_ADurationHasteAbility_RechargesThreeTimesAsFastAsOutsideItAtTheSameHaste()
+    {
+        var cullingStrike = TariqSpells.CullingStrike;
+        Assert.True(cullingStrike.CooldownScaling is { DurationHaste: true, TimeRateCooldownRecovery: true }, "Culling Strike no longer scales its duration off Haste and its time rate off Cooldown Recovery.");
+        Assert.NotNull(cullingStrike.Cooldown);
+
+        var castTimestamp = 4000;
+        var parser = await AnalyzeParser(
+        [
+            HasteBuff(500),
+            Filler(1000),
+            ApplyBuff(2000),
+            Filler(3000),
+            Cast(castTimestamp, cullingStrike.FSLID),
+        ]);
+
+        var haste = parser.GetModule<Haste>()!.Current;
+        Assert.True(haste > 0, $"expected the haste buff to apply, got {haste}");
+
+        var probe = parser.GetModule<RateProbe>()!;
+        var outside = probe.Recharges[(1000, cullingStrike.FSLID)];
+        var inside = probe.Recharges[(3000, cullingStrike.FSLID)];
+
+        Assert.Equal((int)Math.Round(cullingStrike.Cooldown!.Value * 1000 / (1 + haste), MidpointRounding.AwayFromZero), outside);
+        Assert.InRange(inside, (outside / 3.0) - 1, (outside / 3.0) + 1);
+
+        var begin = Assert.Single(
+            parser.Events.OfType<UpdateSpellUsableEvent>(),
+            e => e.UpdateType == UpdateSpellUsableType.BeginCooldown && e.Ability.FSLID == cullingStrike.FSLID);
+        Assert.InRange(begin.ExpectedRechargeTimestamp, castTimestamp + inside - 1, castTimestamp + inside + 1);
+    }
+
+    /// <summary>
+    /// An ability whose time rate scales off both Haste and Cooldown Recovery recovers at
+    /// Cooldown Recovery plus Haste: the two add, and do not multiply.
+    /// </summary>
+    [Fact]
+    public async Task DuringTheBuff_AChargeAbilityWithTimeRateHaste_RecoversAtThreePlusHaste()
+    {
+        var coldSnap = RimeSpells.ColdSnap;
+        Assert.True(coldSnap.CooldownScaling is { TimeRateHaste: true, TimeRateCooldownRecovery: true }, "Cold Snap no longer scales its time rate off Haste and Cooldown Recovery.");
+
+        var parser = await AnalyzeParser(
+        [
+            HasteBuff(500),
+            Filler(1000),
+            ApplyBuff(2000),
+            Filler(3000),
+        ]);
+
+        var haste = parser.GetModule<Haste>()!.Current;
+        Assert.True(haste > 0, $"expected the haste buff to apply, got {haste}");
+
+        var rates = parser.GetModule<RateProbe>()!.Rates;
+        var outside = rates[(1000, coldSnap.FSLID)];
+        var inside = rates[(3000, coldSnap.FSLID)];
+
+        Assert.Equal(1 + haste, outside, precision: 6);
+        Assert.Equal(3 + haste, inside, precision: 6);
+        Assert.True(inside < 3 * (1 + haste));
+    }
+
     [Fact]
     public async Task FatedStrikeCasts_AreCounted()
     {
@@ -334,6 +407,7 @@ public sealed partial class GloriousPurposeAnalyzerTests
             typeof(TestAbilities),
             typeof(DebugAnnotations),
             typeof(StatTracker),
+            typeof(HasteBuffRegistrar),
             typeof(Combatants),
             typeof(Haste),
             typeof(SpellUsable),
@@ -381,6 +455,14 @@ public sealed partial class GloriousPurposeAnalyzerTests
         Ability = new Ability { FSLID = Items.GloriousPurpose.FSLID, Name = "Glorious Purpose" },
     };
 
+    private static ApplyBuffEvent HasteBuff(int timestamp) => new()
+    {
+        Timestamp = timestamp,
+        SourceId = PlayerId,
+        TargetId = PlayerId,
+        Ability = new Ability { FSLID = HasteBuffId, Name = "Haste Buff" },
+    };
+
     private static ApplyBuffEvent Filler(int timestamp) => new()
     {
         Timestamp = timestamp,
@@ -397,7 +479,14 @@ public sealed partial class GloriousPurposeAnalyzerTests
         protected override object? CreateInstance(Type type)
         {
             if (type == typeof(TestAbilities)) return new TestAbilities();
-            if (type == typeof(RateProbe)) return new RateProbe { RateOf = id => GetModule<SpellUsable>()!.EffectiveRate(id) };
+            if (type == typeof(HasteBuffRegistrar))
+                return new HasteBuffRegistrar((StatTracker)ResolveAnalysisModule(typeof(StatTracker)));
+            if (type == typeof(RateProbe))
+                return new RateProbe
+                {
+                    RateOf = id => GetModule<SpellUsable>()!.EffectiveRate(id),
+                    RechargeOf = id => GetModule<SpellUsable>()!.RechargeDuration(id),
+                };
             return base.CreateInstance(type);
         }
     }
@@ -418,20 +507,35 @@ public sealed partial class GloriousPurposeAnalyzerTests
                 Category = SpellCategory.Cooldowns,
             },
             new SpellbookAbility { PrimarySpell = Items.FatedStrike, Category = SpellCategory.Cooldowns },
+            new SpellbookAbility { PrimarySpell = TariqSpells.CullingStrike, Category = SpellCategory.Rotational },
+            new SpellbookAbility { PrimarySpell = RimeSpells.ColdSnap, Category = SpellCategory.Rotational },
         ];
+    }
+
+    private sealed class HasteBuffRegistrar : Module
+    {
+        public HasteBuffRegistrar(StatTracker statTracker) =>
+            statTracker.AddPercentageBuff(HasteBuffId, new StatPercentageBuff { Haste = BuffHaste });
     }
 
     private sealed partial class RateProbe : Analyzer
     {
         public required Func<int, double> RateOf { get; init; }
 
+        public required Func<int, int> RechargeOf { get; init; }
+
         public Dictionary<(int Timestamp, int SpellId), double> Rates { get; } = [];
+
+        public Dictionary<(int Timestamp, int SpellId), int> Recharges { get; } = [];
 
         [On<ApplyBuffEvent>(By = Actor.Player)]
         private void OnBuff(ApplyBuffEvent e)
         {
             Rates[(e.Timestamp, BigCdId)] = RateOf(BigCdId);
             Rates[(e.Timestamp, Items.FatedStrike.FSLID)] = RateOf(Items.FatedStrike.FSLID);
+            Rates[(e.Timestamp, TariqSpells.CullingStrike.FSLID)] = RateOf(TariqSpells.CullingStrike.FSLID);
+            Rates[(e.Timestamp, RimeSpells.ColdSnap.FSLID)] = RateOf(RimeSpells.ColdSnap.FSLID);
+            Recharges[(e.Timestamp, TariqSpells.CullingStrike.FSLID)] = RechargeOf(TariqSpells.CullingStrike.FSLID);
         }
     }
 }

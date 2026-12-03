@@ -155,6 +155,67 @@ public sealed class InvictusAnalyzerTests
         analyzer.UptimeMs.ShouldBe(8_000);
     }
 
+    private static int SolarShieldLateness(XavianCombatLogParser parser) =>
+        parser.GetModule<SpellUsable>()!.Drifts.Single(drift => drift.SpellId == Spells.SolarShield.FSLID.Value).Milliseconds;
+
+    [Fact]
+    public void TheSolarShieldReduction_IsTwoSeconds() => InvictusAnalyzer.SolarShieldReductionMs.ShouldBe(2_000);
+
+    [Fact]
+    public async Task ASpiritRefund_TakesTheReductionOffTheSolarShieldTimeLeft()
+    {
+        var withRefund = await AnalyzeWithTalents([Talents.Invictus],
+            Cast(5_000, Spells.SolarShield),
+            ApplyBuff(6_000, CoreSpells.RisingSpirit),
+            Cast(17_500, Spells.SolarShield));
+        var withoutRefund = await AnalyzeWithTalents([Talents.Invictus],
+            Cast(5_000, Spells.SolarShield),
+            Cast(17_500, Spells.SolarShield));
+
+        SolarShieldLateness(withoutRefund).ShouldBe(2_500);
+        SolarShieldLateness(withRefund).ShouldBe(SolarShieldLateness(withoutRefund) - InvictusAnalyzer.SolarShieldReductionMs);
+        withRefund.GetModule<InvictusAnalyzer>()!.SolarShieldReduction.ShouldBe(new CooldownReductionResult(2_000, 2_000));
+    }
+
+    [Fact]
+    public async Task EachRisingSpiritApplicationStackAndRefresh_IsOneSpiritRefund()
+    {
+        var parser = await AnalyzeWithTalents([Talents.Invictus],
+            Cast(5_000, Spells.SolarShield),
+            ApplyBuff(6_000, CoreSpells.RisingSpirit),
+            ApplyBuffStack(7_000, CoreSpells.RisingSpirit, 2),
+            RefreshBuff(8_000, CoreSpells.RisingSpirit));
+
+        var analyzer = parser.GetModule<InvictusAnalyzer>()!;
+
+        analyzer.SpiritRefunds.ShouldBe(3);
+        analyzer.SolarShieldReduction.ShouldBe(new CooldownReductionResult(6_000, 6_000));
+    }
+
+    [Fact]
+    public async Task ASpiritRefundWithSolarShieldAvailable_IsWasted()
+    {
+        var parser = await AnalyzeWithTalents([Talents.Invictus], ApplyBuff(6_000, CoreSpells.RisingSpirit));
+
+        var analyzer = parser.GetModule<InvictusAnalyzer>()!;
+
+        analyzer.SpiritRefunds.ShouldBe(1);
+        analyzer.SolarShieldReduction.Total.ShouldBe(2_000);
+        analyzer.SolarShieldReduction.Effective.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task WithoutTheTalent_ASpiritRefundLeavesSolarShieldAlone()
+    {
+        var parser = await Analyze(
+            Cast(5_000, Spells.SolarShield),
+            ApplyBuff(6_000, CoreSpells.RisingSpirit),
+            Cast(17_500, Spells.SolarShield));
+
+        parser.GetModule<InvictusAnalyzer>().ShouldBeNull();
+        SolarShieldLateness(parser).ShouldBe(2_500);
+    }
+
     [Fact]
     public async Task AnOpenWindow_EndsWithTheDungeon()
     {

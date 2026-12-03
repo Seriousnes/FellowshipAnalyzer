@@ -2,6 +2,8 @@ using FellowshipAnalyzer.Core.Analysis;
 using FellowshipAnalyzer.Core.Common.Spells.Tariq;
 using FellowshipAnalyzer.Core.Events;
 
+using CoreSpells = FellowshipAnalyzer.Core.Common.Spells.Spells;
+
 namespace FellowshipAnalyzer.Heroes.Tariq.Modules;
 
 public sealed partial class RisingSpiritTracker : Analyzer
@@ -41,7 +43,7 @@ public sealed partial class RisingSpiritTracker : Analyzer
         CloseWindow(@event.Timestamp);
     }
 
-    [On<ApplyBuffEvent>(To = Actor.Player, Spell = nameof(Spells.RisingSpirit))]
+    [On<ApplyBuffEvent>(To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
     private void OnApplied(ApplyBuffEvent @event)
     {
         Applications++;
@@ -54,7 +56,7 @@ public sealed partial class RisingSpiritTracker : Analyzer
         SetStacks(1, @event.Timestamp);
     }
 
-    [On<ApplyBuffStackEvent>(To = Actor.Player, Spell = nameof(Spells.RisingSpirit))]
+    [On<ApplyBuffStackEvent>(To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
     private void OnStackGained(ApplyBuffStackEvent @event)
     {
         if (_currentStacks == 0)
@@ -70,7 +72,7 @@ public sealed partial class RisingSpiritTracker : Analyzer
         SetStacks(Math.Max(@event.Stack, _currentStacks + 1), @event.Timestamp);
     }
 
-    [On<RemoveBuffEvent>(To = Actor.Player, Spell = nameof(Spells.RisingSpirit))]
+    [On<RemoveBuffEvent>(To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
     private void OnRemoved(RemoveBuffEvent @event) => CloseWindow(@event.Timestamp);
 
     private void CloseWindow(int timestamp)

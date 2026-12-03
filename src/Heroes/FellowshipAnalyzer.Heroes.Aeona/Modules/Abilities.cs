@@ -100,6 +100,7 @@ public class Abilities : CoreAbilities
         {
             PrimarySpell = Spells.RevertMagic,
             Category = SpellCategory.Utility,
+            CooldownStartsOnDispel = true,
         },
         new()
         {

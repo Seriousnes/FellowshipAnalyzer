@@ -3,6 +3,7 @@ using FellowshipAnalyzer.Core.Common.Spells.Xavian;
 using FellowshipAnalyzer.Core.Events;
 using FellowshipAnalyzer.Core.Game;
 
+using CoreSpells = FellowshipAnalyzer.Core.Common.Spells.Spells;
 using XavianTalents = FellowshipAnalyzer.Core.Common.Spells.XavianTalents;
 
 namespace FellowshipAnalyzer.Heroes.Xavian.Modules;
@@ -11,16 +12,24 @@ namespace FellowshipAnalyzer.Heroes.Xavian.Modules;
 public sealed record InvictusWindow(int BeginTimestamp, int EndTimestamp);
 
 /// <summary>
-/// Invictus: while the player's Solar Shield is active on anyone, Cooldown Recovery is increased by 1% for every 3%
-/// Haste. The bonus joins <see cref="StatTracker"/>'s Cooldown Recovery pool as an <see cref="ModifierOp.AddFinal"/>
-/// term of the export's coefficient times the player's Haste, and is replaced whenever Haste changes.
+/// Invictus has two parts. The Haste part: while the player's Solar Shield is active on anyone, Cooldown Recovery
+/// is increased by 1% for every 3% Haste. The bonus joins <see cref="StatTracker"/>'s Cooldown Recovery pool as an
+/// <see cref="ModifierOp.AddFinal"/> term of the export's coefficient times the player's Haste, and is replaced
+/// whenever Haste changes. The Spirit part: each Spirit Refund takes <see cref="SolarShieldReductionMs"/> off the
+/// Solar Shield cooldown in <see cref="SpellUsable"/>. Every Spirit Refund applies, stacks or refreshes Rising
+/// Spirit on the player, and each of those events is one Spirit Refund.
 /// </summary>
 [RequiresTalent(XavianTalents.Invictus)]
 [Dependency<StatTracker>]
 [Dependency<Haste>]
+[Dependency<SpellUsable>]
 [Before<SpellUsable>]
 public sealed partial class InvictusAnalyzer : Analyzer
 {
+    /// <summary>The Solar Shield cooldown progress one Spirit Refund removes, in milliseconds.</summary>
+    public static readonly int SolarShieldReductionMs =
+        (int)(TalentTuning.Invictus.SecondaryStatBoosts_Spirit_SpiritRefundCooldownReduction * 1000);
+
     private static readonly double Coefficient = ReadCoefficient();
 
     private readonly HashSet<(int TargetId, int? TargetInstance)> _shielded = [];
@@ -37,6 +46,27 @@ public sealed partial class InvictusAnalyzer : Analyzer
 
     /// <summary>Milliseconds Solar Shield was active on at least one target.</summary>
     public int UptimeMs => Windows.Sum(window => window.EndTimestamp - window.BeginTimestamp);
+
+    /// <summary>Spirit Refunds across the dungeon.</summary>
+    public int SpiritRefunds { get; private set; }
+
+    /// <summary>Milliseconds of Solar Shield cooldown progress Spirit Refunds generated, and how much of it shortened a running cooldown.</summary>
+    public CooldownReductionResult SolarShieldReduction { get; private set; }
+
+    [On<ApplyBuffEvent>(To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
+    private void OnRisingSpiritApplied(ApplyBuffEvent e) => SpiritRefund(e.Timestamp);
+
+    [On<ApplyBuffStackEvent>(To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
+    private void OnRisingSpiritStacked(ApplyBuffStackEvent e) => SpiritRefund(e.Timestamp);
+
+    [On<RefreshBuffEvent>(To = Actor.Player, Spell = nameof(CoreSpells.RisingSpirit))]
+    private void OnRisingSpiritRefreshed(RefreshBuffEvent e) => SpiritRefund(e.Timestamp);
+
+    private void SpiritRefund(int timestamp)
+    {
+        SpiritRefunds++;
+        SolarShieldReduction += SpellUsable.ReduceCooldown(Spells.SolarShield.FSLID, SolarShieldReductionMs, timestamp);
+    }
 
     [On<ApplyBuffEvent>(By = Actor.Player, Spell = nameof(Spells.SolarShieldAbsorb))]
     private void OnApplied(ApplyBuffEvent e)

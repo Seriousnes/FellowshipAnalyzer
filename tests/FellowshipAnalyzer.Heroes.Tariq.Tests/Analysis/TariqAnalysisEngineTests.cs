@@ -9,6 +9,8 @@ using Shouldly;
 
 using Xunit;
 
+using TariqSpells = FellowshipAnalyzer.Core.Common.Spells.Tariq.Spells;
+
 namespace FellowshipAnalyzer.Heroes.Tariq.Tests.Analysis;
 
 public sealed class TariqAnalysisEngineTests
@@ -28,5 +30,21 @@ public sealed class TariqAnalysisEngineTests
         var result = await analyzer.Analyze([], playerId: 1, dungeon: new ReportDungeon(0, "", 0, null, 0, 0, null, null, null));
 
         result.GuideComponentType.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Analyze_SkullCrusherCastsOneSecondApart_ReadAsCastWithACharge()
+    {
+        var skullCrusher = TariqSpells.SkullCrusher.FSLID;
+        var (parser, _) = await ThunderCallAnalyzerTests.AnalyzeAsync(
+        [
+            FuryEconomyAnalyzerTests.CastWithoutResources(1_000, skullCrusher),
+            FuryEconomyAnalyzerTests.CastWithoutResources(2_000, skullCrusher),
+        ]);
+
+        var spellUsable = parser.GetModule<SpellUsable>().ShouldNotBeNull();
+
+        spellUsable.Drifts.ShouldNotContain(drift => drift.SpellId == skullCrusher);
+        spellUsable.IsAvailable(skullCrusher).ShouldBeTrue();
     }
 }
