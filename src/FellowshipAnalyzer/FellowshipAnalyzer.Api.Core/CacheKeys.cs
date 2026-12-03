@@ -23,7 +23,7 @@ internal static class CacheKeys
         => $"character/{characterId}";
 
     public static string BlobEvents(string reportCode, int playerId, int dungeonId)
-        => $"events/{reportCode.Trim()}/{dungeonId}/{playerId}";
+        => $"events/v2/{reportCode.Trim()}/{dungeonId}/{playerId}";
 
     public static string BlobDeaths(string reportCode, int dungeonId)
         => $"deaths/{reportCode.Trim()}/{dungeonId}";
