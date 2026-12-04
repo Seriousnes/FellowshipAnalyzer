@@ -40,7 +40,7 @@ public sealed class TariqSpellbookTests
         TariqSpells.SkullCrusher.GlobalCooldownScalesWithHaste.ShouldBe(true);
         TariqSpells.CullingStrike.GlobalCooldown.ShouldBeNull();
         TariqSpells.WildSwing.GlobalCooldown.ShouldBe(1.5);
-        TariqSpells.WildSwing.Cooldown.ShouldBe(1.5);
+        TariqSpells.WildSwing.Cooldown.ShouldBeNull();
     }
 
     [Fact]

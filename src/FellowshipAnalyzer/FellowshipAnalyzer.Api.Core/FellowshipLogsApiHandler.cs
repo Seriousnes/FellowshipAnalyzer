@@ -70,14 +70,10 @@ public sealed class FellowshipLogsApiHandler(
 
         if (blobEntry is not null)
         {
+            var stored = await StoredPayloadAsync(context, blobEntry, cancellationToken);
             ApplyCompletedEventsCacheHeaders(context.Response, blobEntry.ExpiresAt, hit: true);
-            Stream payload = blobEntry.Content;
-            if (string.Equals(blobEntry.ContentEncoding, "gzip", StringComparison.OrdinalIgnoreCase))
-            {
-                payload = new GZipStream(blobEntry.Content, CompressionMode.Decompress, leaveOpen: false);
-            }
             logger.LogInformation("Events cache=HIT");
-            return Results.Stream(payload, "application/json");
+            return stored;
         }
 
         if (TryAcquireUpstream(context) is { } upstreamLimited)
@@ -112,7 +108,7 @@ public sealed class FellowshipLogsApiHandler(
 
             ApplyCompletedEventsCacheHeaders(context.Response, expiresAt, hit: false);
             logger.LogInformation("Events hero={Hero} dungeon={Dungeon} cache=MISS", usage.Hero, usage.Dungeon);
-            return Results.Bytes(result.JsonBytes, "application/json");
+            return CompletedPayload(context, result.JsonBytes, gzipBytes);
         }
         else
         {
@@ -150,13 +146,9 @@ public sealed class FellowshipLogsApiHandler(
 
         if (blobEntry is not null)
         {
+            var stored = await StoredPayloadAsync(context, blobEntry, cancellationToken);
             ApplyCompletedEventsCacheHeaders(context.Response, blobEntry.ExpiresAt, hit: true);
-            Stream payload = blobEntry.Content;
-            if (string.Equals(blobEntry.ContentEncoding, "gzip", StringComparison.OrdinalIgnoreCase))
-            {
-                payload = new GZipStream(blobEntry.Content, CompressionMode.Decompress, leaveOpen: false);
-            }
-            return Results.Stream(payload, "application/json");
+            return stored;
         }
 
         if (TryAcquireUpstream(context) is { } upstreamLimited)
@@ -185,7 +177,7 @@ public sealed class FellowshipLogsApiHandler(
                 CachePartition.Events, blobKey);
 
             ApplyCompletedEventsCacheHeaders(context.Response, expiresAt, hit: false);
-            return Results.Bytes(result.JsonBytes, "application/json");
+            return CompletedPayload(context, result.JsonBytes, gzipBytes);
         }
 
         ApplyNoStoreCacheHeaders(context.Response, hit: false);
@@ -213,10 +205,11 @@ public sealed class FellowshipLogsApiHandler(
 
         var cacheKey = CacheKeys.Analysis(reportCode, dungeonId);
 
-        if (cache.TryGetValue(cacheKey, out AnalysisPreload? cachedPreload) && cachedPreload is not null)
+        if (cache.TryGetValue(cacheKey, out AnalysisPreload? cachedPreload) && cachedPreload is not null
+            && HasRequestedDungeon(cachedPreload, dungeonId))
         {
             ApplyNoStoreCacheHeaders(context.Response, hit: true);
-            return Json(cachedPreload);
+            return Json(await WithSeasonsAsync(cachedPreload, cancellationToken));
         }
 
         var blobKey = CacheKeys.BlobAnalysis(reportCode, dungeonId);
@@ -235,11 +228,12 @@ public sealed class FellowshipLogsApiHandler(
             }
             await blobEntry.Content.DisposeAsync();
 
-            if (blobPreload is { ReportInfo.Dungeons: not null, MasterData: not null })
+            if (blobPreload is { ReportInfo.Dungeons: not null, MasterData: not null }
+                && HasRequestedDungeon(blobPreload, dungeonId))
             {
                 cache.Set(cacheKey, blobPreload, CreateAnalysisPreloadCacheEntryOptions(blobPreload, cacheOptions));
                 ApplyNoStoreCacheHeaders(context.Response, hit: true);
-                return Json(blobPreload);
+                return Json(await WithSeasonsAsync(blobPreload, cancellationToken));
             }
         }
 
@@ -249,6 +243,12 @@ public sealed class FellowshipLogsApiHandler(
         }
 
         var preload = await fellowshipLogsService.GetReportMasterDataAsync(reportCode, dungeonId, cancellationToken);
+        if (!HasRequestedDungeon(preload, dungeonId))
+        {
+            ApplyNoStoreCacheHeaders(context.Response, hit: false);
+            return Json(await WithSeasonsAsync(preload, cancellationToken));
+        }
+
         var analysisDuration = GetAnalysisPreloadCacheDuration(preload, cacheOptions);
         var analysisExpiresAt = DateTimeOffset.UtcNow.Add(analysisDuration);
 
@@ -267,7 +267,7 @@ public sealed class FellowshipLogsApiHandler(
             CachePartition.Metadata, blobKey);
 
         ApplyNoStoreCacheHeaders(context.Response, hit: false);
-        return Json(preload);
+        return Json(await WithSeasonsAsync(preload, cancellationToken));
     }
 
     [ApiEndpoint("GET", "character/{id:int}")]
@@ -401,6 +401,65 @@ public sealed class FellowshipLogsApiHandler(
         return Results.Json(new { error = "Upstream capacity limit reached. Please retry shortly." }, jsonOptions, statusCode: 429);
     }
 
+    /// <summary>
+    /// Completed events or deaths payload from the persistent cache. A gzip entry is sent as stored,
+    /// with <c>Content-Encoding: gzip</c>, to a request accepting gzip, and decompressed for any other request.
+    /// The payload is read whole before the response starts, so the response has a <c>Content-Length</c>.
+    /// </summary>
+    private async Task<IResult> StoredPayloadAsync(
+        HttpContext context, PersistentCacheEntry entry, CancellationToken cancellationToken)
+    {
+        var storedAsGzip = string.Equals(entry.ContentEncoding, "gzip", StringComparison.OrdinalIgnoreCase);
+        var sendAsStored = !storedAsGzip || AcceptsGzip(context.Request);
+
+        var payload = streamManager.GetStream("stored-payload");
+        try
+        {
+            await using Stream source = sendAsStored
+                ? entry.Content
+                : new GZipStream(entry.Content, CompressionMode.Decompress, leaveOpen: false);
+            await source.CopyToAsync(payload, cancellationToken);
+        }
+        catch
+        {
+            await payload.DisposeAsync();
+            throw;
+        }
+
+        if (storedAsGzip)
+        {
+            context.Response.Headers.Vary = "Accept-Encoding";
+            if (sendAsStored)
+            {
+                context.Response.Headers.ContentEncoding = "gzip";
+            }
+        }
+
+        payload.Position = 0;
+        return Results.Stream(payload, "application/json");
+    }
+
+    /// <summary>
+    /// Completed events or deaths payload fetched from upstream. A request accepting gzip receives
+    /// <paramref name="gzipBytes"/> with <c>Content-Encoding: gzip</c>; any other request receives <paramref name="jsonBytes"/>.
+    /// </summary>
+    private static IResult CompletedPayload(HttpContext context, byte[] jsonBytes, byte[] gzipBytes)
+    {
+        context.Response.Headers.Vary = "Accept-Encoding";
+        if (AcceptsGzip(context.Request))
+        {
+            context.Response.Headers.ContentEncoding = "gzip";
+            return Results.Bytes(gzipBytes, "application/json");
+        }
+
+        return Results.Bytes(jsonBytes, "application/json");
+    }
+
+    private static bool AcceptsGzip(HttpRequest request) =>
+        request.GetTypedHeaders().AcceptEncoding.Any(encoding =>
+            encoding.Quality is not 0
+            && (encoding.Value.Equals("gzip", StringComparison.OrdinalIgnoreCase) || encoding.Value == "*"));
+
     private IResult Json<T>(T value) => Results.Json(value, jsonOptions);
 
     private static IResult BadRequest(string message) =>
@@ -429,6 +488,92 @@ public sealed class FellowshipLogsApiHandler(
                 "Persistent cache write-through failed partition={Partition} key={Key}.",
                 partition, key);
         }
+    }
+
+    private async Task<AnalysisPreload> WithSeasonsAsync(AnalysisPreload preload, CancellationToken cancellationToken) =>
+        preload with
+        {
+            ReportInfo = preload.ReportInfo with { Seasons = await TryGetSeasonsAsync(cancellationToken) }
+        };
+
+    private async Task<SeasonList?> TryGetSeasonsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetSeasonsAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception, "Seasons lookup failed.");
+            return null;
+        }
+    }
+
+    private async Task<SeasonList?> GetSeasonsAsync(CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(CacheKeys.Seasons, out SeasonList? cachedSeasons) && cachedSeasons is not null)
+        {
+            return cachedSeasons;
+        }
+
+        var duration = PositiveDuration(cacheOptions.SeasonsCacheDuration, TimeSpan.FromHours(1));
+
+        var blobEntry = await persistentCache.GetAsync(CachePartition.Metadata, CacheKeys.BlobSeasons, cancellationToken);
+        if (blobEntry is not null)
+        {
+            SeasonList? blobSeasons;
+            try
+            {
+                blobSeasons = await JsonSerializer.DeserializeAsync<SeasonList>(
+                    blobEntry.Content, jsonOptions, cancellationToken);
+            }
+            catch (JsonException)
+            {
+                blobSeasons = null;
+            }
+            await blobEntry.Content.DisposeAsync();
+
+            if (blobSeasons?.Current is not null)
+            {
+                var memoryOptions = blobEntry.ExpiresAt is { } blobExpiresAt && blobExpiresAt > DateTimeOffset.UtcNow
+                    ? new MemoryCacheEntryOptions { AbsoluteExpiration = blobExpiresAt }
+                    : new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = duration };
+                cache.Set(CacheKeys.Seasons, blobSeasons, memoryOptions);
+                return blobSeasons;
+            }
+        }
+
+        using var lease = upstreamRateLimiter.AttemptAcquire();
+        if (!lease.IsAcquired)
+        {
+            logger.LogWarning("Seasons upstream limited");
+            return null;
+        }
+
+        var seasons = await fellowshipLogsService.GetSeasonsAsync(cancellationToken);
+        if (seasons.Current is null)
+        {
+            return seasons;
+        }
+
+        cache.Set(CacheKeys.Seasons, seasons, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = duration
+        });
+
+        var seasonsBytes = JsonSerializer.SerializeToUtf8Bytes(seasons, jsonOptions);
+        WriteThroughInBackground(
+            persistentCache.SetAsync(
+                CachePartition.Metadata, CacheKeys.BlobSeasons,
+                seasonsBytes,
+                new PersistentCacheWriteOptions(
+                    ExpiresAt: DateTimeOffset.UtcNow.Add(duration),
+                    ContentType: "application/json",
+                    ContentEncoding: null),
+                appLifetime.ApplicationStopping),
+            CachePartition.Metadata, CacheKeys.BlobSeasons);
+
+        return seasons;
     }
 
     private void ApplyCompletedEventsCacheHeaders(HttpResponse response, DateTimeOffset? expiresAt, bool hit)
@@ -464,13 +609,20 @@ public sealed class FellowshipLogsApiHandler(
         AnalysisPreload preload,
         FellowshipLogsCacheOptions cacheOptions)
     {
-        if (preload.ReportInfo.Dungeons.Any(dungeon => dungeon.InProgress)
+        if (preload.ReportInfo.Dungeons.Count == 0
+            || preload.ReportInfo.Dungeons.Any(dungeon => dungeon.InProgress)
             || ReportEndedRecently(preload.ReportInfo, cacheOptions.RecentReportWindow))
         {
             return PositiveDuration(cacheOptions.RecentReportMetadataCacheDuration, TimeSpan.FromMinutes(10));
         }
 
         return PositiveDuration(cacheOptions.StableReportMetadataCacheDuration, TimeSpan.FromDays(30));
+    }
+
+    private static bool HasRequestedDungeon(AnalysisPreload preload, int? dungeonId)
+    {
+        return dungeonId is null
+            || preload.ReportInfo.Dungeons.Any(dungeon => dungeon.Id == dungeonId);
     }
 
     private static bool ReportEndedRecently(ReportInfo reportInfo, TimeSpan recentWindow)

@@ -33,7 +33,7 @@ Combat events are mutable classes, not structs.
 - `Ability` models the nested log ability object and maps JSON `guid` to `Ability.FSLID`; `Ability.Id` is an ignored alias for `FSLID`.
 - `ActorResources` models `sourceResources` and `targetResources`, including health, position, facing, and resource snapshots.
 - `ResourceNormalizer` scales log resource values before analyzers see them.
-- `ResourceChangeNormalizer` fabricates a `ResourceChangeEvent` for every change it reads in any unit's resource blocks, placed before the event that revealed it (`Trigger`), with the amount before and after the change.
+- `ResourceChangeNormalizer` fabricates a `ResourceChangeEvent` for every change it reads in any unit's resource blocks, with the amount before and after the change and the revealing event as `Trigger`. A change follows every event of its timestamp, because a block at a hit's timestamp has the resources after the hit. A cast's own source block is read before the cast spends, so every change of the casting unit read up to that block precedes the cast. No change crosses a `PullStartEvent`, `PullEndEvent` or `DungeonEndEvent`.
 
 Do not hand-maintain a static event schema. Use the `analyze-event-schema` skill and `event-schema.cs` tool when validating log JSON against `src/FellowshipAnalyzer.Core/Events/`.
 

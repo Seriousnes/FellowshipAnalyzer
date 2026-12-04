@@ -1,4 +1,5 @@
 @page "/explanation"
+@using FellowshipAnalyzer.Core.FellowshipLogs
 
 <PageTitle>Explanation + HelperText - Design System</PageTitle>
 
@@ -32,7 +33,17 @@
     </Demo>
 </CodeExample>
 
+<CodeExample Title="SeasonNotice"
+             Description="Notice when a dungeon, or every dungeon of a report, is from a season other than the current one."
+             Code="@_seasonCode">
+    <Demo>
+        <SeasonNotice Current="@_currentSeason" />
+    </Demo>
+</CodeExample>
+
 @code {
+    private static readonly Season _currentSeason = new(4, "Halloween Reset", Frozen: false, EncounterIds: []);
+
     private const string _explanationCode = """
 <LeftPanel>
     <p>Winter Orbs pay for everything Rime hits hard with...</p>
@@ -46,5 +57,10 @@
 
     private const string _wipCode = """
 <WipGuide Hero="Ardeos" />
+""";
+
+    private const string _seasonCode = """
+<SeasonNotice Current="@report.CurrentSeason" />
+<SeasonNotice Current="@season.Current" Dungeon="@season" />
 """;
 }

@@ -91,6 +91,7 @@ internal static class SpellDatabaseGeneratorTestHarness
                 public double? GlobalCooldown { get; init; }
                 public bool? GlobalCooldownScalesWithHaste { get; init; }
                 public ChargeGrant? ChargeGrant { get; init; }
+                public bool? InterruptsSpell { get; init; }
                 public int? Range { get; init; }
                 public int Charges { get; init; } = 1;
                 public double? CastDuration { get; init; }
@@ -107,7 +108,8 @@ internal static class SpellDatabaseGeneratorTestHarness
 
             public record Talent(int Id = 0, string Name = "", string Icon = "") : Spell(Id, Name, Icon)
             {
-                public override FSLID FSLID => FSLID.FromNative(SpellKind.Talent, Id);
+                public override FSLID FSLID => FSLID.FromNative(SpellKind.Talent, UniqueTalentId ?? Id);
+                public int? UniqueTalentId { get; init; }
             }
 
             public record Weapon(int Id = 0, string Name = "", string Icon = "") : Spell(Id, Name, Icon)

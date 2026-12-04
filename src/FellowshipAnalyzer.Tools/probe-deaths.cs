@@ -38,9 +38,10 @@ const string actorsQuery = """
     """;
 
 const string eventsQuery = """
-    query($code: String!, $fightIDs: [Int], $sourceID: Int, $dataType: EventDataType, $hostilityType: HostilityType, $startTime: Float) {
+    query($code: String!, $fightIDs: [Int], $sourceID: Int, $dataType: EventDataType, $hostilityType: HostilityType, $startTime: Float, $endTime: Float) {
       reportData { report(code: $code) {
-        events(fightIDs: $fightIDs, sourceID: $sourceID, dataType: $dataType, hostilityType: $hostilityType, startTime: $startTime, includeResources: false, limit: 10000) {
+        fights(fightIDs: $fightIDs) { endTime }
+        events(fightIDs: $fightIDs, sourceID: $sourceID, dataType: $dataType, hostilityType: $hostilityType, startTime: $startTime, endTime: $endTime, includeResources: false, limit: 10000) {
           data
           nextPageTimestamp
         }
@@ -116,7 +117,7 @@ foreach (var v in variants)
 
 Console.WriteLine();
 Console.WriteLine("================================================================");
-Console.WriteLine("COMBINED aliased query (exact GetDeaths.graphql shape)");
+Console.WriteLine("COMBINED aliased query (first page of GetDeaths.graphql)");
 const string aliasedQuery = """
     query($code: String!, $fightIDs: [Int]) {
       reportData { report(code: $code) {
@@ -175,6 +176,7 @@ async Task<List<JsonNode>> FetchEventsAsync(HttpClient http, string endpoint, st
 {
     var all = new List<JsonNode>();
     double startTime = 0;
+    double endTime = 0;
     while (true)
     {
         var variables = new JsonObject
@@ -183,6 +185,7 @@ async Task<List<JsonNode>> FetchEventsAsync(HttpClient http, string endpoint, st
             ["fightIDs"] = new JsonArray(dungeonId),
             ["sourceID"] = sourceId,
             ["startTime"] = startTime,
+            ["endTime"] = endTime,
         };
         if (dataType is not null) variables["dataType"] = dataType;
         if (hostility is not null) variables["hostilityType"] = hostility;
@@ -193,8 +196,10 @@ async Task<List<JsonNode>> FetchEventsAsync(HttpClient http, string endpoint, st
         if (pageData is not null)
             foreach (var e in pageData) if (e is not null) all.Add(e.DeepClone());
         var next = (double?)paginator?["nextPageTimestamp"];
-        if (next is null or 0) break;
+        if (next is null) break;
         startTime = next.Value;
+        endTime = (double?)doc["data"]?["reportData"]?["report"]?["fights"]?.AsArray().FirstOrDefault()?["endTime"]
+            ?? throw new InvalidOperationException($"Dungeon {dungeonId} has no endTime.");
     }
     return all;
 }

@@ -154,6 +154,33 @@ public sealed partial class CombatLogParserTests
     }
 
     [Fact]
+    public async Task ResourceTracker_AfterResourceChangeNormalizer_CountsNoCastCostAsAGain()
+    {
+        var events = new List<Event>
+        {
+            CreateDamage(timestamp: 100, amount: 25),
+            CreateDamage(timestamp: 200, amount: 30),
+            CreateCast(timestamp: 200, abilityId: 2, classResources: [new ClassResource { Type = ResourceTypes.Primary, Amount = 30, Max = 100, Cost = 20 }]),
+            CreateDamage(timestamp: 200, amount: 10),
+        };
+
+        var owner = CreateCombatLogParser(
+            [typeof(TestResourceTracker)],
+            [typeof(DungeonBookendNormalizer), typeof(ResourceChangeNormalizer)]);
+
+        await owner.Analyze(events, playerId: 7, dungeon: TestDungeon);
+
+        var tracker = owner.GetModule<TestResourceTracker>()!;
+        var gainsAtCast = tracker.GetResourceEvents(ResourceTypes.Primary)
+            .Where(resourceEvent => resourceEvent.Timestamp == 200 && resourceEvent.Kind == ResourceEventKind.Gain)
+            .Sum(resourceEvent => resourceEvent.Amount);
+        Assert.Equal(5, gainsAtCast);
+        Assert.Equal(30, tracker.GetGenerated(ResourceTypes.Primary));
+        Assert.Equal(20, tracker.GetSpent(ResourceTypes.Primary));
+        Assert.Equal(10, tracker.GetCurrent(ResourceTypes.Primary));
+    }
+
+    [Fact]
     public async Task ResourceTracker_ShouldTrackAllResourceTypes()
     {
         var events = new List<Event>
@@ -357,6 +384,18 @@ public sealed partial class CombatLogParserTests
             SourceResources = classResources is null ? null : new ActorResources { Resources = classResources },
         };
     }
+
+    private static DamageEvent CreateDamage(int timestamp, int amount) => new()
+    {
+        Timestamp = timestamp,
+        SourceId = 7,
+        TargetId = 11,
+        Ability = new Ability { FSLID = 1, Name = "Spell 1" },
+        SourceResources = new ActorResources
+        {
+            Resources = [new ClassResource { Type = ResourceTypes.Primary, Amount = amount, Max = 100 }],
+        },
+    };
 
     private static ResourceChangeEvent CreateResourceChange(int timestamp, int abilityId, ResourceTypes resourceType, double resourceChange, double waste, int sourceId = 7)
     {

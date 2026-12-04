@@ -26,6 +26,11 @@
         color: var(--fa-perf-fail);
         border-color: t.tint(var(--fa-perf-fail), t.$fa-tint-medium);
     }
+
+    &.season-note {
+        margin-bottom: 1rem;
+        color: var(--fa-text-muted);
+    }
 }
 
 .encounter-group {

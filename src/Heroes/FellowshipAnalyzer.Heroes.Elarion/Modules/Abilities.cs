@@ -54,7 +54,6 @@ public class Abilities : CoreAbilities
         {
             PrimarySpell = Spells.SkystridersGrace,
             Category = SpellCategory.Cooldowns,
-            CastableWhileCasting = true,
         },
         new()
         {
@@ -76,7 +75,6 @@ public class Abilities : CoreAbilities
         {
             PrimarySpell = Spells.Roll,
             Category = SpellCategory.Utility,
-            CastableWhileCasting = true,
         },
         new()
         {

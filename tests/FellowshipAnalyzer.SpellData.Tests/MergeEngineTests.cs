@@ -113,6 +113,30 @@ public class MergeEngineTests
             .Where(x => x.Spell.GlobalCooldown is not null)
             .ShouldAllBe(x => x.Spell.GlobalCooldownScalesWithHaste != null);
 
+    [Fact]
+    public void Xavian_Interrupt_InterruptsASpell() =>
+        SpellOf("xavian", "Interrupt").InterruptsSpell.ShouldBe(true);
+
+    [Fact]
+    public void Tariq_Pummel_InterruptsASpell() =>
+        SpellOf("tariq", "Pummel").InterruptsSpell.ShouldBe(true);
+
+    [Fact]
+    public void Items_InterjectSpell_InterruptsASpell() =>
+        SpellOf("items", "InterjectSpell").InterruptsSpell.ShouldBe(true);
+
+    [Fact]
+    public void Xavian_BrilliantFlash_DoesNotInterruptASpell() =>
+        SpellOf("xavian", "BrilliantFlash").InterruptsSpell.ShouldBeNull();
+
+    [Fact]
+    public void Gunde_OwedInBloodAoe_HasTheInterruptTagWithoutAnInterruptEffect() =>
+        SpellOf("gunde", "OwedInBloodAoe").InterruptsSpell.ShouldBeNull();
+
+    [Fact]
+    public void Aeona_Intercession_HasAnInterruptEffectWithoutTheInterruptTag() =>
+        SpellOf("aeona", "Intercession").InterruptsSpell.ShouldBeNull();
+
     private static Spell SpellOf(string scope, string member) =>
         Run().Spells.Single(x => x.Scope == scope && x.Member == member).Spell;
     [Fact]

@@ -21,6 +21,7 @@ public sealed class TemporalBarrageAnalyzerTests
 {
     private const int PlayerId = 7;
     private const int TankId = 90;
+    private const int AllyId = 91;
     private const int EnemyId = 82;
     private const int DungeonEndTime = 60_000;
     private const long TankMaxHitPoints = 36_268;
@@ -257,6 +258,29 @@ public sealed class TemporalBarrageAnalyzerTests
         channel.Target.ShouldBe(BarrageTarget.Ally);
         channel.StaggerCleared.ShouldBe(270);
         analyzer.StaggerCleared.ShouldBe(270);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StaggerCleared_CountsEachOfTwoBarrageHealsAtOneTimestamp(bool tankFirst)
+    {
+        var tankHeal = BarrageHeal(1_200, TankId, 400, rawStagger: 400_000);
+        var allyHeal = BarrageHeal(1_200, AllyId, 400, rawStagger: 200_000);
+
+        var analyzer = await Track(
+            [AeonaTalents.ParadoxicalTwist],
+            FleetingHourApply(800),
+            EchoesOfRuinHeal(900, TankId, rawStagger: 500_000),
+            EchoesOfRuinHeal(900, AllyId, rawStagger: 300_000),
+            BeginChannel(1_000),
+            tankFirst ? tankHeal : allyHeal,
+            tankFirst ? allyHeal : tankHeal,
+            FleetingHourRemove(5_000));
+
+        var channel = analyzer.Channels.ShouldHaveSingleItem();
+        channel.PrimaryHealTargetId.ShouldBe(tankFirst ? TankId : AllyId);
+        channel.StaggerCleared.ShouldBe(tankFirst ? 150 : 90);
     }
 
     [Fact]

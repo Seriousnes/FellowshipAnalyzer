@@ -7,8 +7,13 @@ namespace FellowshipAnalyzer.Core.Events;
 /// Raised when a unit's resource pool changes, such as gaining orbs, spending mana or clearing Stagger.
 /// <para>
 /// <see cref="Analysis.Normalizers.ResourceChangeNormalizer"/> fabricates one for every change it reads
-/// in the resource blocks on events, and places it immediately before the event whose block revealed the
-/// change, which <see cref="Event.Trigger"/> names.
+/// in the resource blocks on events. <see cref="Event.Trigger"/> names the event whose block revealed the
+/// change.
+/// </para>
+/// <para>
+/// A change follows every event of its timestamp, because a block on an event at a hit's timestamp has
+/// the resources after the hit. The exception is a unit's cast: a cast's own source block is read before
+/// the cast spends, so every change of the casting unit read up to that block precedes the cast.
 /// </para>
 /// </summary>
 [Fabricated]
@@ -16,8 +21,8 @@ public class ResourceChangeEvent : Event, IAbilityEvent, IHasSourceEvent, IHasTa
 {
     /// <summary>
     /// The ability that caused the resource change: the ability of the event whose block revealed it, or
-    /// <see cref="Ability.UnknownAbility"/> when that event is a cast or names no ability. A cast's block
-    /// is read before the cast resolves, so a change it reveals happened before the cast.
+    /// <see cref="Ability.UnknownAbility"/> when that event is a cast or names no ability. A change a cast's
+    /// block reveals happened before the cast resolved, so the cast is not its cause.
     /// </summary>
     public virtual Ability Ability { get; set; }
     /// <summary>The <see cref="FSLID"/> of <see cref="Ability"/>.</summary>
