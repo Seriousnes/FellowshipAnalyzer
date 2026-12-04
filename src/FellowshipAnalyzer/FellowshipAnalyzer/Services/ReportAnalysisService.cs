@@ -40,6 +40,7 @@ public sealed record ReportAnalysisContext(
 /// <summary>
 /// Orchestrates the full analysis pipeline for a single dungeon:
 /// concurrent API fetch, master-data loading, hero resolution, analysis, and caching.
+/// A dungeon from a season other than the current one throws <see cref="DungeonSeasonException"/> before any events fetch.
 /// </summary>
 public sealed class ReportAnalysisService(
     FellowshipLogsApiClient fellowshipLogs,
@@ -75,6 +76,8 @@ public sealed class ReportAnalysisService(
         {
             await reportInfoLoaded(reportInfo);
         }
+
+        reportInfo.RequireCurrentSeason(dungeon);
 
         var hero = masterDataService.GetHero(playerId)
             ?? throw new InvalidOperationException($"Could not determine hero for player {playerId}.");

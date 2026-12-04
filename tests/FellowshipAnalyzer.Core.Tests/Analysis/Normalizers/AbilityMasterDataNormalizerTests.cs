@@ -30,6 +30,18 @@ public sealed class AbilityMasterDataNormalizerTests
     }
 
     [Fact]
+    public void Normalize_GivesAbilityIdZeroTheMasterDataStub()
+    {
+        var normalizer = Normalizer(new Ability { FSLID = PhysicalAbility, Name = "Attack" });
+        var e = new CastEvent { AbilityGameId = 0 };
+
+        normalizer.Normalize([e], playerId: 1);
+
+        Assert.NotNull(e.Ability);
+        Assert.Equal(0, e.Ability.FSLID.Value);
+    }
+
+    [Fact]
     public void Normalize_ResolvesTheExtraAbilityToo()
     {
         var normalizer = Normalizer(new Ability { FSLID = MagicEffect, Name = "Blood Boil" });

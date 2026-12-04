@@ -46,6 +46,9 @@ public record ExportAbility(
     /// Haste in its time rate.
     /// </summary>
     public List<EntityRef> HasteGrantedBy { get; init; } = [];
+
+    /// <summary>The ability tags the export names on the ability, such as <c>AbilityType.Interrupt</c>.</summary>
+    public List<string> AbilityTags { get; init; } = [];
 }
 
 public record ExportEffect(
@@ -226,6 +229,7 @@ public sealed class ExportSource
                         GlobalCooldown = ability.GlobalCooldown,
                         GlobalCooldownScalesWithHaste = ability.GlobalCooldownScalesWithHaste,
                         HasteGrantedBy = [.. (ability.CooldownHasteGrantedBy ?? []).Select(granter => Reference(granter)!)],
+                        AbilityTags = [.. ability.AbilityTags ?? []],
                     };
                     AddTuning(tuning, Fellowship.SDK.EntityType.Ability, ability.Id, ability.Tuning);
                     break;

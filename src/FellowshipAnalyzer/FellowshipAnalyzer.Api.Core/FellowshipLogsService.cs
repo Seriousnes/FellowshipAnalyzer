@@ -262,6 +262,17 @@ public sealed class FellowshipLogsService(IFellowshipLogsApiClient client, Recyc
         return character.MapCharacterReports();
     }
 
+    public async Task<SeasonList> GetSeasonsAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await client.GetSeasons.ExecuteAsync(cancellationToken);
+        ThrowIfErrors(result);
+
+        var zones = result.Data!.WorldData?.Zones
+            ?? throw new InvalidOperationException("GraphQL response did not contain expected zone data.");
+
+        return zones.MapSeasons();
+    }
+
     private static void ThrowIfErrors<T>(IOperationResult<T> result) where T : class
     {
         if (result.Errors is { Count: > 0 })

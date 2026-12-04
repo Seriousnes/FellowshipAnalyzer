@@ -240,6 +240,25 @@ public sealed class FinalStratagemAnalyzerTests
     }
 
     [Fact]
+    public void MacabreStratagem_KeepsTheExportIdAndTakesTheLoggedIdAsItsConstantAndFslid()
+    {
+        MaraTalents.MacabreStratagem.ShouldBe(10000);
+        FellowshipAnalyzer.Core.Common.Spells.Mara.Talents.MacabreStratagem.Id.ShouldBe(8);
+        FellowshipAnalyzer.Core.Common.Spells.Mara.Talents.MacabreStratagem.FSLID.Value.ShouldBe(2010000);
+    }
+
+    [Fact]
+    public async Task Analyze_WithTheMacabreStratagemIdTheCombatLogWrites_HasTheTalentAndIsNeverConstructed()
+    {
+        var talents = new List<TalentInfo> { new() { Id = 2010000 } };
+
+        var parser = await AnalyzeParserAsync([Cast(1000, Spells.FinalStratagem)], ShortDungeon, talents: talents);
+
+        new FullCombatant(Combatant(talents)).HasTalent(MaraTalents.MacabreStratagem).ShouldBeTrue();
+        parser.FinalStratagemAnalyzers.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Analyze_WithoutMacabreStratagem_IsActiveAndWritesTheReset()
     {
         var events = new List<Event>

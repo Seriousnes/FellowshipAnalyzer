@@ -82,11 +82,53 @@ public class SpellDatabaseGeneratorTests
     }
 
     [Fact]
+    public void Emits_InterruptsSpell() =>
+        Generate("""{ "id": 1020, "name": "Cold Snap", "icon": "x", "interruptsSpell": true }""")
+            .ShouldContain("InterruptsSpell = true");
+
+    [Fact]
     public void Reports_TheRetiredCooldownHasteKey_AsUnknown()
     {
         var run = SpellDatabaseGeneratorTestHarness.Run(SpellDbOf("""{ "id": 1020, "name": "Cold Snap", "icon": "x", "cooldownHaste": "Duration" }"""));
 
         run.DriverDiagnostics.ShouldContain(d => d.Id == "FA0009" && d.GetMessage(null).Contains("'cooldownHaste'"));
+    }
+
+    private const string SpellDbWithTalents = """
+        {
+          "mara": {
+            "Backstab": { "id": 1200, "name": "Backstab", "icon": "x" }
+          },
+          "talents": {
+            "mara": {
+              "MacabreStratagem": { "kind": "talent", "uniqueTalentId": 10000, "id": 8, "name": "Macabre Stratagem", "icon": "x" },
+              "MaidensDoom": { "kind": "talent", "id": 442, "name": "Maiden's Doom", "icon": "x" }
+            }
+          }
+        }
+        """;
+
+    [Fact]
+    public void Emits_ATalentsUniqueTalentId_AsTheConstantAndTheInitializer()
+    {
+        var run = SpellDatabaseGeneratorTestHarness.Run(SpellDbWithTalents);
+        run.CompilationDiagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).ShouldBeEmpty();
+        run.DriverDiagnostics.ShouldNotContain(d => d.Id == "FA0009");
+        var gen = run.ConcatenatedGenerated;
+
+        gen.ShouldContain("public const int MacabreStratagem = 10000;");
+        gen.ShouldContain("public const int MaidensDoom = 442;");
+        gen.ShouldContain($"MacabreStratagem {{ get; }} = new {SpellsNamespace}.Talent {{ Id = 8, ");
+        gen.ShouldContain("UniqueTalentId = 10000 };");
+        gen.ShouldNotContain("UniqueTalentId = 442");
+    }
+
+    [Fact]
+    public void Reports_AUniqueTalentIdOnASpellEntry_AsUnknown()
+    {
+        var run = SpellDatabaseGeneratorTestHarness.Run(SpellDbOf("""{ "id": 1020, "name": "Cold Snap", "icon": "x", "uniqueTalentId": 10000 }"""));
+
+        run.DriverDiagnostics.ShouldContain(d => d.Id == "FA0009" && d.GetMessage(null).Contains("'uniqueTalentId'"));
     }
 
     private const string SpellDbWithLegendaries = """
