@@ -1,4 +1,5 @@
 using FellowshipAnalyzer.Core.Analysis;
+using FellowshipAnalyzer.Core.Common;
 using FellowshipAnalyzer.Core.Common.Spells.Helena;
 using FellowshipAnalyzer.Core.Events;
 
@@ -34,7 +35,9 @@ public sealed partial class ShieldMasteryAnalyzer : Analyzer
     [On<DamageEvent>(To = Actor.Player)]
     private void OnDamageTaken(DamageEvent damageEvent)
     {
-        if (ToughnessTracker.ShareBefore(damageEvent) is not { } toughnessShare)
+        if (damageEvent.HitType == HitType.Block) return;
+
+        if (ToughnessTracker.ShareAt(damageEvent) is not { } toughnessShare)
         {
             _hitsWithoutToughness++;
             return;

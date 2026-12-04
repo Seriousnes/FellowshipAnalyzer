@@ -179,7 +179,7 @@ public sealed class TalentMechanicsTests
     }
 
     [Fact]
-    public async Task ShieldMastery_SizesItsReductionFromToughnessBeforeTheHit()
+    public async Task ShieldMastery_SizesItsReductionFromToughnessAtTheHit()
     {
         var parser = await AnalyzeWithTalents(
             [Talents.ShieldMastery],
@@ -215,7 +215,7 @@ public sealed class TalentMechanicsTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ShieldMastery_AHitAndAnEnemyCastAtTheSameTimestamp_TakeTheEarlierShare(bool castFirst)
+    public async Task ShieldMastery_AHitAndAnEnemyCastAtTheSameTimestamp_TakeTheHigherEarlierShare(bool castFirst)
     {
         var hit = DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 200);
         var cast = EnemyCast(PullStart + 2_000, 200);
@@ -236,7 +236,7 @@ public sealed class TalentMechanicsTests
     }
 
     [Fact]
-    public async Task ShieldMastery_AHitWithNoEarlierSample_CountsWithoutToughness()
+    public async Task ShieldMastery_AHitWithNoEarlierSample_TakesItsOwnShare()
     {
         var parser = await AnalyzeWithTalents(
             [Talents.ShieldMastery],
@@ -245,8 +245,42 @@ public sealed class TalentMechanicsTests
 
         var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
 
+        analyzer.HitsTaken.ShouldBe(1);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe((int)((21_000 * 0.1) + (30_000 * 0.1)));
+    }
+
+    [Fact]
+    public async Task ShieldMastery_AHitWithAHigherToughnessOfItsOwn_TakesItsOwnShare()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            Cast(PullStart + 1_000, Spells.ShieldThrow),
+            Cast(PullStart + 1_100, Spells.ShieldsUp),
+            EnemyCast(PullStart + 1_500, 500),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 1_000));
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
+        analyzer.HitsTaken.ShouldBe(1);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe((int)((21_000 * 0.1) + (30_000 * 0.1)));
+    }
+
+    [Fact]
+    public async Task ShieldMastery_GeneratesNothingFromABlockedHit()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            Cast(PullStart + 1_000, Spells.ShieldThrow),
+            Cast(PullStart + 1_100, Spells.ShieldsUp),
+            EnemyCast(PullStart + 1_500, 1_000),
+            DamageTaken(PullStart + 2_000, 0, 1_000, 0, blocked: 1_000, hitType: HitType.Block));
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
         analyzer.HitsTaken.ShouldBe(0);
-        analyzer.HitsWithoutToughness.ShouldBe(1);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
         analyzer.CooldownReduction.Total.ShouldBe(0);
     }
 

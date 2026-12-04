@@ -4,7 +4,8 @@
 @code {
     public static readonly List<ChangelogEntry> Entries =
     [
-        Change(new(2026, 12, 3), @<text>Toughness mitigation, <SpellLink Spell="Talents.ShieldMastery" /> and blocks at maximum Toughness read the Toughness you held before each hit. Hits and blocks with no Toughness of their own in the log now count.</text>, Seriousnes),
+        Change(new(2026, 12, 4), @<text>A blocked hit gives no <SpellLink Spell="Talents.ShieldMastery" /> cooldown reduction.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>For Toughness mitigation, <SpellLink Spell="Talents.ShieldMastery" /> and blocks at maximum Toughness, a hit's Toughness is the higher of the Toughness logged with the hit and the last Toughness logged before it. Hits and blocks with no Toughness of their own in the log now count.</text>, Seriousnes),
         Change(new(2026, 11, 23), @<text><SpellLink Spell="Spells.GrandMelee" /> has no global cooldown. <SpellLink Spell="Spells.ShieldSlam" /> and <SpellLink Spell="Spells.ShieldsUp" /> take no Ability Cooldown Reduction.</text>, Seriousnes),
         Change(new(2026, 10, 23), @<text><SpellLink Spell="Spells.HoldTheLine" />, <SpellLink Spell="Spells.ShieldSlam" /> and <SpellLink Spell="Spells.ShieldsUp" /> take their charges and Haste recovery from the game data.</text>, Seriousnes),
         Change(new(2026, 10, 23), @<text>Updated for patch 0.5.0. Taunt has 2 charges.</text>, Seriousnes),
