@@ -72,13 +72,17 @@
                         "Stored",
                         $"{cast.StoredShare * 100:0.#}% of the healing fed in. Each release heals every ally in range for the amount stored so far."),
                     new PerCastStat(
+                        $"{cast.HealPerAlly:N0}",
+                        "Each Ally",
+                        "Healing the releases did to an ally in range of every one, overheal included. In Bloom multiplies the first releases, and The Mystic multiplies every release by the power it has for your Spirit."),
+                    new PerCastStat(
                         $"{cast.TotalHealing:N0}",
                         "Released",
                         $"{cast.Effective:N0} effective healing and {cast.Overheal:N0} overheal."),
                     new PerCastStat(
-                        $"{cast.Releases}/{cast.ExpectedReleases}",
+                        $"{cast.Releases.Count}/{cast.ExpectedReleases}",
                         "Releases",
-                        "Releases that healed, against the releases expected before the Heart Bloom or the pull ended.",
+                        "Releases that healed, against the ticks with healing stored before the Heart Bloom or the pull ended.",
                         cast.ReleasedInFull ? QualitativePerformance.Good : QualitativePerformance.Ok),
                     new PerCastStat(
                         cast.BlueyOnAlly ? "On an ally" : cast.BlueyAssigned ? "On Sylvie" : "Unassigned",

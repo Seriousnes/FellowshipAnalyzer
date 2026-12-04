@@ -8,6 +8,7 @@ namespace FellowshipAnalyzer.Heroes.Sylvie.Modules;
 
 [ForPull(PullKind.Single | PullKind.Multi)]
 [Dependency<BlueyTracker>]
+[Dependency<StatTracker>]
 public sealed partial class HeartBloomAnalyzer : Analyzer
 {
     private readonly List<HeartBloomCapture> _casts = [];
@@ -29,11 +30,17 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
 
     public long TotalReleased => Result.Sum(cast => cast.TotalHealing);
 
-    public int TotalReleases => Result.Sum(cast => cast.Releases);
+    public int TotalReleases => Result.Sum(cast => cast.Releases.Count);
 
     public int TotalExpectedReleases => Result.Sum(cast => cast.ExpectedReleases);
 
     public int FullyReleasedCasts => Result.Count(cast => cast.ReleasedInFull);
+
+    /// <summary>
+    /// Factor The Mystic gives a Heart Bloom release at the Spirit the player has during dispatch, and 1 without
+    /// the blessing. Heart Bloom is a POWER ability.
+    /// </summary>
+    private double PowerScaler => 1 + TheMystic.PowerAt(Owner.SelectedCombatant, StatTracker.CurrentSpiritPercentage);
 
     [On<HealEvent>(By = Actor.Player, Spells = new[]
     {
@@ -43,9 +50,11 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
     })]
     private void OnFlutterflyHeal(HealEvent healEvent)
     {
+        var storedShare = StoredShare;
+
         foreach (var capture in _casts.Where(capture => capture.Stores(healEvent.Timestamp)))
         {
-            capture.Feed(healEvent.Amount, healEvent.Overheal ?? 0);
+            capture.Feed(healEvent.Timestamp, healEvent.Amount, healEvent.Overheal ?? 0, storedShare);
         }
     }
 
@@ -70,7 +79,7 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
         var bloom = ReleasingBloom(healEvent.Timestamp);
         if (bloom is null) return;
 
-        bloom.Record(healEvent.Timestamp, healEvent.Amount, healEvent.Overheal ?? 0);
+        bloom.Record(healEvent.Timestamp, healEvent.Amount, healEvent.Overheal ?? 0, PowerScaler);
         bloom.Pulsed(healEvent.Timestamp);
     }
 
@@ -102,6 +111,7 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
     private List<HeartBloomCast> Compute()
     {
         var storedShare = StoredShare;
+        var increasedReleases = Owner.SelectedCombatant.HasTalent(SylvieTalents.InBloom) ? SylvieKit.InBloomReleases : 0;
 
         return
         [
@@ -111,16 +121,21 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
                 capture.FedOverheal,
                 capture.BlueyAssigned,
                 capture.BlueyOnAlly,
-                capture.ReleaseInstants.Count,
+                capture.Releases(storedShare, increasedReleases),
                 capture.ExpectedReleases(Pull.EndTime),
-                capture.Effective,
-                capture.Overheal,
                 storedShare))
         ];
     }
 
     private sealed class HeartBloomCapture
     {
+        /// <summary>
+        /// The most time between the heals of one release, and the most a release on a tick is later than that tick.
+        /// </summary>
+        private const int ReleaseSpreadMs = 100;
+
+        private readonly List<ReleaseCapture> _releases = [];
+
         public int Timestamp { get; init; }
         public bool BlueyAssigned { get; init; }
         public bool BlueyOnAlly { get; init; }
@@ -128,11 +143,13 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
         public int NextPulseAt { get; set; }
         public long FedEffective { get; private set; }
         public long FedOverheal { get; private set; }
-        public long Effective { get; private set; }
-        public long Overheal { get; private set; }
-        public HashSet<int> ReleaseInstants { get; } = [];
+
+        /// <summary>Time of the heal with which the bloom first had enough stored for a release.</summary>
+        public int? FirstStoredAt { get; private set; }
 
         private static int TickIntervalMs => SylvieKit.HeartBloomTickIntervalMs;
+
+        private long Fed => FedEffective + FedOverheal;
 
         public bool Stores(int timestamp) =>
             Timestamp <= timestamp && timestamp - Timestamp <= SylvieKit.HeartBloomDurationMs;
@@ -140,26 +157,93 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
         public bool IsAlive(int timestamp) =>
             Timestamp <= timestamp && timestamp - Timestamp <= SylvieKit.HeartBloomDurationMs + (TickIntervalMs / 2);
 
-        public void Feed(long effective, long overheal)
+        public void Feed(int timestamp, long effective, long overheal, double storedShare)
         {
             FedEffective += effective;
             FedOverheal += overheal;
+
+            if (FirstStoredAt is null && Fed * storedShare >= SylvieKit.HeartBloomMinimumRelease)
+                FirstStoredAt = timestamp;
         }
 
-        public int ExpectedReleases(int pullEnd) =>
-            Math.Max(0, Math.Min(Timestamp + SylvieKit.HeartBloomDurationMs, pullEnd) - Timestamp) / TickIntervalMs;
-
-        public void Record(int timestamp, long effective, long overheal)
+        /// <summary>
+        /// Ticks before the Heart Bloom or the pull ended with enough stored for a release. The game skips a tick
+        /// with less stored.
+        /// </summary>
+        public int ExpectedReleases(int pullEnd)
         {
-            Effective += effective;
-            Overheal += overheal;
-            ReleaseInstants.Add(ReleaseIndex(timestamp));
+            var ticks = Math.Max(0, Math.Min(Timestamp + SylvieKit.HeartBloomDurationMs, pullEnd) - Timestamp) / TickIntervalMs;
+            return Enumerable.Range(1, ticks).Count(HasStoredBy);
         }
 
-        public bool HasReleasedAt(int timestamp) => ReleaseInstants.Contains(ReleaseIndex(timestamp));
+        private bool HasStoredBy(int tick) =>
+            FirstStoredAt is { } storedAt && Timestamp + (tick * TickIntervalMs) >= storedAt;
 
-        private int ReleaseIndex(int timestamp) =>
-            (int)Math.Round((timestamp - Timestamp) / (double)TickIntervalMs, MidpointRounding.AwayFromZero);
+        /// <summary>
+        /// The game's count of the bloom's releases at the release at <paramref name="index"/>: the bloom's ticks to
+        /// that release with enough stored. A tick with enough stored counts when it heals no ally, and then has
+        /// no heal in the log.
+        /// </summary>
+        private int ReleaseNumber(int index)
+        {
+            var ticks = (int)Math.Round((_releases[index].Timestamp - Timestamp) / (double)TickIntervalMs);
+            return Math.Max(index + 1, Enumerable.Range(1, Math.Max(0, ticks)).Count(HasStoredBy));
+        }
+
+        public void Record(int timestamp, long effective, long overheal, double powerScaler)
+        {
+            if (!HasReleasedAt(timestamp))
+                _releases.Add(new ReleaseCapture { Timestamp = timestamp, Fed = Fed, PowerScaler = powerScaler });
+
+            _releases[^1].Effective += effective;
+            _releases[^1].Overheal += overheal;
+        }
+
+        public bool HasReleasedAt(int timestamp) =>
+            _releases.Count > 0 && timestamp - _releases[^1].Timestamp <= ReleaseSpreadMs;
+
+        /// <summary>
+        /// Every release with the healing it does to each ally: the healing stored at the release, times In
+        /// Bloom's factor on the bloom's first <paramref name="increasedReleases"/> releases by the game's count,
+        /// times the destruction factor, times The Mystic's factor at the release.
+        /// </summary>
+        public List<HeartBloomRelease> Releases(double storedShare, int increasedReleases) =>
+        [
+            .. _releases.Select((release, index) =>
+            {
+                var stored = release.Fed * storedShare;
+                var scale = (ReleaseNumber(index) <= increasedReleases ? SylvieKit.InBloomHealScale : 1.0)
+                    * DestructionScale(index)
+                    * release.PowerScaler;
+
+                return new HeartBloomRelease(
+                    release.Timestamp,
+                    (long)Math.Round(stored),
+                    scale,
+                    (long)Math.Round(stored * scale),
+                    release.Effective,
+                    release.Overheal);
+            })
+        ];
+
+        /// <summary>
+        /// Factor of the release a Heart Bloom does at its destruction: the time since its last release over the
+        /// tick interval. The release at <paramref name="index"/> is that release when it is the bloom's last, is
+        /// off the bloom's ticks, and is under one tick interval after the release before it. A destruction on the
+        /// bloom's last tick reads as a release on that tick, with factor 1.
+        /// </summary>
+        private double DestructionScale(int index)
+        {
+            if (index < _releases.Count - 1) return 1.0;
+
+            var release = _releases[index];
+            var sinceLastRelease = release.Timestamp - (index > 0 ? _releases[index - 1].Timestamp : Timestamp);
+            var sinceTick = (release.Timestamp - Timestamp) % TickIntervalMs;
+
+            return sinceLastRelease < TickIntervalMs - ReleaseSpreadMs && sinceTick > ReleaseSpreadMs
+                ? sinceLastRelease / (double)TickIntervalMs
+                : 1.0;
+        }
 
         public void AdvanceTo(int timestamp)
         {
@@ -181,6 +265,15 @@ public sealed partial class HeartBloomAnalyzer : Analyzer
             NextPulseAt = timestamp + TickIntervalMs;
         }
     }
+
+    private sealed class ReleaseCapture
+    {
+        public int Timestamp { get; init; }
+        public long Fed { get; init; }
+        public double PowerScaler { get; init; }
+        public long Effective { get; set; }
+        public long Overheal { get; set; }
+    }
 }
 
 public sealed record HeartBloomCast(
@@ -189,10 +282,8 @@ public sealed record HeartBloomCast(
     long FlutterflyOverheal,
     bool BlueyAssigned,
     bool BlueyOnAlly,
-    int Releases,
+    IReadOnlyList<HeartBloomRelease> Releases,
     int ExpectedReleases,
-    long Effective,
-    long Overheal,
     double StoredShare)
 {
     /// <summary>Flutterfly Healing done while this Heart Bloom was alive, overheal included.</summary>
@@ -201,9 +292,25 @@ public sealed record HeartBloomCast(
     /// <summary>Healing stored over this Heart Bloom's life: <see cref="FlutterflyFed"/> times <see cref="StoredShare"/>, rounded to a whole number.</summary>
     public long Stored => (long)Math.Round(FlutterflyFed * StoredShare);
 
+    /// <summary>Healing the releases did to an ally in range of every one, overheal included.</summary>
+    public long HealPerAlly => Releases.Sum(release => release.HealPerAlly);
+
+    public long Effective => Releases.Sum(release => release.Effective);
+
+    public long Overheal => Releases.Sum(release => release.Overheal);
+
     public long TotalHealing => Effective + Overheal;
 
     public double OverhealShare => TotalHealing > 0 ? Overheal / (double)TotalHealing : 0;
 
-    public bool ReleasedInFull => Releases >= ExpectedReleases;
+    public bool ReleasedInFull => Releases.Count >= ExpectedReleases;
 }
+
+/// <summary>One release of a Heart Bloom.</summary>
+/// <param name="Timestamp">Time of the release's first heal.</param>
+/// <param name="Stored">Healing stored at the release.</param>
+/// <param name="Scale">Factor on <paramref name="Stored"/>: In Bloom's, the destruction release's and The Mystic's, multiplied.</param>
+/// <param name="HealPerAlly">Healing the release does to each ally in range, overheal included.</param>
+/// <param name="Effective">Effective healing of the release over every ally.</param>
+/// <param name="Overheal">Overheal of the release over every ally.</param>
+public sealed record HeartBloomRelease(int Timestamp, long Stored, double Scale, long HealPerAlly, long Effective, long Overheal);

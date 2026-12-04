@@ -61,6 +61,15 @@ public static class SylvieKit
     /// <summary>Heart Bloom releases in one cast, one per tick interval over its duration.</summary>
     public static int HeartBloomReleases => HeartBloomDurationMs / HeartBloomTickIntervalMs;
 
+    /// <summary>Least stored healing with which a Heart Bloom tick releases. The actor Blueprint skips a tick with less.</summary>
+    public const double HeartBloomMinimumRelease = 1;
+
+    /// <summary>Count of a Heart Bloom's first releases In Bloom increases.</summary>
+    public static readonly int InBloomReleases = (int)Math.Round(TalentTuning.InBloom.IncreasedEarlyPulses_NumberOfPulses);
+
+    /// <summary>Factor In Bloom gives each of those releases.</summary>
+    public static readonly double InBloomHealScale = TalentTuning.InBloom.IncreasedEarlyPulses_HealScale;
+
     public static readonly int NettleboltCooldownReductionMs = (int)(SpellTuning.NettleboltCooldownReduction.CooldownReductionInSecondsDamage * 1000);
 
     public static readonly int NettleboltCritCooldownReductionMs = (int)(SpellTuning.NettleboltCooldownReduction.CooldownReductionInSecondsCrit * 1000);
