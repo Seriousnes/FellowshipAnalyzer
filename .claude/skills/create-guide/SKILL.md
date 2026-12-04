@@ -147,7 +147,7 @@ carries. Place a new guide by this order:
 2. **Core abilities.** The casts the rotation is built from, most decisive first.
 3. **Cooldowns.** Long cooldowns and the windows they open.
 4. **Defensives and utility**, where the hero has analyzed ones.
-5. **Downtime.**
+5. **Downtime.** Core's shared `<DowntimeGuide />`, the last element of every root guide, outside every `Section`.
 
 `TariqGuide.razor` is the reference: `FuryEconomyGuide`, then `EmpowermentGuide`,
 `FocusedWrathGuide`, `HammerStormGuide`, `CullingStrikeGuide`. Abilities before cooldowns, not the
@@ -161,6 +161,8 @@ not follow this order.
 <{Name}Guide />
 
 <{Other}Guide />
+
+<DowntimeGuide />
 ```
 
 The root guide inherits `ReportComponent`, not `GuideComponent`: it composes and orders, it does not gate. Every feature guide is a bare element. The condition that decides whether a guide has anything to show belongs in that guide's own `IsActive()`: a non-empty stream for a pull analyzer, a non-null generated property for a dungeon-lifetime module.

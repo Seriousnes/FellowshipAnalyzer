@@ -262,7 +262,7 @@ public static class MergeEngine
 
         foreach (var curated in talents.Where(curated => MemberNaming.IsValidIdentifier(curated.Member)))
         {
-            if (tuning.TryGetValue((TalentType, curated.Spell.FSLID.NativeId), out var rows))
+            if (tuning.TryGetValue((TalentType, curated.Spell.Id), out var rows))
                 selected.Add((curated.Scope, TalentsContainer, curated.Member, rows));
         }
 
@@ -348,7 +348,7 @@ public static class MergeEngine
 
         (GrantSource Source, int Id)? holder = granter.Type switch
         {
-            TalentType => (GrantSource.Talent, granter.Id),
+            TalentType => (GrantSource.Talent, LoggedTalentId(inputs, scope, granter.Id)),
             LegendaryPowerType => inputs.Export.Legendaries
                 .FirstOrDefault(legendary => legendary.PowerId == granter.Id
                     && string.Equals(legendary.Hero, scope, StringComparison.OrdinalIgnoreCase)) is { } legendary
@@ -376,6 +376,20 @@ public static class MergeEngine
             CooldownScaling = new() { TimeRateCooldownRecovery = true, TimeRateHaste = true },
         };
     }
+
+    /// <summary>
+    /// The native id the combat log writes for the export talent <paramref name="talentId"/> of
+    /// <paramref name="scope"/>: its <c>uniqueTalentId</c> from the talents overrides, else the export id.
+    /// </summary>
+    private static int LoggedTalentId(MergeInputs inputs, string scope, int talentId) =>
+        inputs.Export.Talents.FirstOrDefault(talent => talent.Id == talentId
+                && string.Equals(talent.Hero, scope, StringComparison.OrdinalIgnoreCase)) is { Name: { Length: > 0 } name }
+            && inputs.Overrides.TalentsByScopeAndMember.GetValueOrDefault(scope)?.GetValueOrDefault(MemberNaming.TalentMember(name)) is { } delta
+            && delta.TryGetPropertyValue(UniqueTalentIdKey, out var value) && value is JsonValue jv && jv.TryGetValue<int>(out var unique)
+                ? unique
+                : talentId;
+
+    private const string UniqueTalentIdKey = "uniqueTalentId";
 
     private const string TalentType = "talent";
 
@@ -499,7 +513,10 @@ public static class MergeEngine
                     .Build();
 
                 var spell = Spell.FromFSLID(guid, talent.Name, icon) with { ResourceGeneration = generation };
-                talents.Add(new CuratedSpell(scope, member, spell, prov));
+                var curated = new CuratedSpell(scope, member, spell, prov);
+                if (inputs.Overrides.TalentsByScopeAndMember.GetValueOrDefault(scope)?.GetValueOrDefault(member) is { } delta)
+                    curated = ApplyPatch(curated, delta);
+                talents.Add(curated);
 
                 if (!MemberNaming.IsValidIdentifier(member))
                     gaps.Add(new Gap(scope, member, GapKind.MissingName));
@@ -507,6 +524,11 @@ public static class MergeEngine
                     gaps.Add(new Gap(scope, member, GapKind.MissingIcon));
             }
         }
+
+        foreach (var (scope, members) in inputs.Overrides.TalentsByScopeAndMember)
+            foreach (var member in members.Keys)
+                if (!talents.Exists(talent => talent.Scope == scope && talent.Member == member))
+                    gaps.Add(new Gap(scope, member, GapKind.UnslottedTalentOverride));
 
         return talents;
     }
