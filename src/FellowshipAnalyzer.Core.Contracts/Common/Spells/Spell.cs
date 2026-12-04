@@ -84,6 +84,9 @@ public record Spell : IRimeSpell, IElarionSpell, IArdeosSpell
     /// </summary>
     public bool? CastTimeScalesWithHaste { get; init; }
 
+    /// <summary><c>true</c> when the ability interrupts a spell cast; <c>null</c> otherwise.</summary>
+    public bool? InterruptsSpell { get; init; }
+
     /// <summary>The spell's maximum range in game units; <c>null</c> when the spell is not range-limited.</summary>
     public int? Range { get; init; }
     /// <summary>The radius of the area the spell affects, in game units; <c>null</c> when the spell affects no area.</summary>

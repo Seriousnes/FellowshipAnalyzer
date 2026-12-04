@@ -82,6 +82,11 @@ public class SpellDatabaseGeneratorTests
     }
 
     [Fact]
+    public void Emits_InterruptsSpell() =>
+        Generate("""{ "id": 1020, "name": "Cold Snap", "icon": "x", "interruptsSpell": true }""")
+            .ShouldContain("InterruptsSpell = true");
+
+    [Fact]
     public void Reports_TheRetiredCooldownHasteKey_AsUnknown()
     {
         var run = SpellDatabaseGeneratorTestHarness.Run(SpellDbOf("""{ "id": 1020, "name": "Cold Snap", "icon": "x", "cooldownHaste": "Duration" }"""));

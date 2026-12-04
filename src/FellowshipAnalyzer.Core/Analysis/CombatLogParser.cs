@@ -41,6 +41,7 @@ namespace FellowshipAnalyzer.Core.Analysis;
 [AddAnalyzer<ChronoshiftAnalyzer>]
 [AddAnalyzer<ThroughputTracker>]
 [AddAnalyzer<AbilityTracker>]
+[AddAnalyzer<InterruptAnalyzer>]
 [AddAnalyzer<DowntimeAnalyzer>]
 [AddAnalyzer<GloriousPurposeAnalyzer>]
 [AddAnalyzer<RepositoryOfFrozenLightAnalyzer>]
