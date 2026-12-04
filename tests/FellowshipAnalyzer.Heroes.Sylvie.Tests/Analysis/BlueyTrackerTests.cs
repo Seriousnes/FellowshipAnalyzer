@@ -95,10 +95,23 @@ public sealed class BlueyTrackerTests
 
         var analyzer = parser.BlueyAnalyzers.ShouldHaveSingleItem().Analyzer;
 
-        analyzer.TicksOnHolder.ShouldBe(2);
+        analyzer.HealsIncreased.ShouldBe(2);
         analyzer.HealingAddedOnAlly.ShouldBe(500);
         analyzer.HealingAddedOnSylvie.ShouldBe(0);
         analyzer.HealingAdded.ShouldBe(500);
+    }
+
+    [Fact]
+    public async Task RestoreLifesInstantHealIsIncreasedOnBlueysAlly()
+    {
+        var parser = await Analyze(
+            ApplyBuff(PullStart + 500, Spells.FluttercallProtectBuff, TankId),
+            Heal(PullStart + 3_000, Spells.FluttercallRestoreLife, TankId, amount: 800));
+
+        var analyzer = parser.BlueyAnalyzers.ShouldHaveSingleItem().Analyzer;
+
+        analyzer.HealsIncreased.ShouldBe(1);
+        analyzer.HealingAddedOnAlly.ShouldBe((long)Math.Round(800 * (1 - (1 / SylvieKit.BlueyAllyHealScaler))));
     }
 
     [Fact]
@@ -110,13 +123,28 @@ public sealed class BlueyTrackerTests
 
         var analyzer = parser.BlueyAnalyzers.ShouldHaveSingleItem().Analyzer;
 
-        analyzer.TicksOnHolder.ShouldBe(1);
+        analyzer.HealsIncreased.ShouldBe(1);
         analyzer.HealingAddedOnSylvie.ShouldBe(300);
         analyzer.HealingAddedOnAlly.ShouldBe(0);
     }
 
     [Fact]
-    public async Task HealingOnSomebodyOtherThanBlueysHolderAddsNothing()
+    public async Task OnSylvieBlueyIncreasesFlutterflyHealingOnEveryAlly()
+    {
+        var parser = await Analyze(
+            ApplyBuff(PullStart + 500, Spells.FluttercallEmbraceBuff, PlayerId),
+            Heal(PullStart + 3_000, Spells.FluttercallHealHot, AllyId, amount: 600),
+            Heal(PullStart + 4_000, Spells.FluttercallRestoreLife, TankId, amount: 1_200));
+
+        var analyzer = parser.BlueyAnalyzers.ShouldHaveSingleItem().Analyzer;
+
+        analyzer.HealsIncreased.ShouldBe(2);
+        analyzer.HealingAddedOnSylvie.ShouldBe((long)Math.Round(1_800 * (1 - (1 / SylvieKit.BlueySelfHealScaler))));
+        analyzer.HealingAddedOnAlly.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task OnAnAllyBlueyAddsNothingToAnotherAllysHealing()
     {
         var parser = await Analyze(
             ApplyBuff(PullStart + 500, Spells.FluttercallProtectBuff, TankId),
@@ -124,7 +152,7 @@ public sealed class BlueyTrackerTests
 
         var analyzer = parser.BlueyAnalyzers.ShouldHaveSingleItem().Analyzer;
 
-        analyzer.TicksOnHolder.ShouldBe(0);
+        analyzer.HealsIncreased.ShouldBe(0);
         analyzer.HealingAdded.ShouldBe(0);
     }
 

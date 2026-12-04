@@ -3,14 +3,14 @@
 <GuideSection Title="Prickly Vine">
     <LeftPanel>
         <p>
-            Cast <SpellLink Spell="Spells.PricklyVine" /> on cooldown, so no stretch of the pull runs
-            without one.
+            Cast <SpellLink Spell="Spells.PricklyVine" /> whenever it has a charge, because every vine alive
+            increases Flutterfly Healing by @($"{SylvieKit.FlutterflyHealPerVine * 100:0.#}%").
         </p>
     </LeftPanel>
     <RightPanel>
         <CastOverview Title="Overview" Stats="@BuildOverviewStats()" />
         <CastDetail Title="Vines By Pull"
-                    Description="Vines alive through each pull."
+                    Description="Each card is one pull."
                     Casts="@BuildPerPullData()" />
     </RightPanel>
 </GuideSection>
@@ -25,20 +25,26 @@
         if (pullMs == 0) return [];
 
         var weightedVines = analyzers.Sum(analyzer => analyzer.AverageLiveVines * analyzer.PullDurationMs) / pullMs;
+        var weightedBonus = analyzers.Sum(analyzer => analyzer.AverageFlutterflyHealingBonus * analyzer.PullDurationMs) / pullMs;
         var noVineMs = analyzers.Sum(analyzer => (long)analyzer.NoVineMs);
-        var peak = analyzers.Count > 0 ? analyzers.Max(analyzer => analyzer.PeakLiveVines) : 0;
-        var casts = analyzers.Sum(analyzer => analyzer.VineCasts);
+        var peak = analyzers.Max(analyzer => analyzer.PeakLiveVines);
+        var spawned = analyzers.Sum(analyzer => analyzer.VinesSpawned);
+        var healingAdded = analyzers.Sum(analyzer => analyzer.FlutterflyHealingAdded);
 
         return
         [
             new OverviewStat(
-                $"{casts}",
-                "Vines Cast",
-                "Prickly Vines cast across every pull."),
+                $"{spawned}",
+                "Vines Spawned",
+                SourceBreakdown(source => analyzers.Sum(analyzer => analyzer.VinesSpawnedBy(source)))),
             new OverviewStat(
                 $"{weightedVines:F2}",
                 "Vines Alive",
-                $"Time-weighted mean of the live vine count, peaking at {peak}."),
+                $"Time-weighted mean number of vines alive. The peak was {peak} alive at once."),
+            new OverviewStat(
+                $"{weightedBonus * 100:F1}%",
+                "Flutterfly Healing Bonus",
+                $"Time-weighted mean Flutterfly Healing increase from the vines alive. The vines added {healingAdded:N0} Flutterfly Healing."),
             new OverviewStat(
                 $"{noVineMs / (double)pullMs * 100:F1}%",
                 "No Vine Alive",
@@ -56,7 +62,11 @@
                 new PerCastStat(
                     $"{analyzer.AverageLiveVines:F2}",
                     "Vines Alive",
-                    $"{analyzer.VineCasts} vines cast this pull, peaking at {analyzer.PeakLiveVines} alive."),
+                    $"{analyzer.VinesSpawned} vines spawned this pull. The peak was {analyzer.PeakLiveVines} alive at once."),
+                new PerCastStat(
+                    $"{analyzer.AverageFlutterflyHealingBonus * 100:F1}%",
+                    "Flutterfly Healing Bonus",
+                    $"The vines added {analyzer.FlutterflyHealingAdded:N0} Flutterfly Healing this pull."),
                 new PerCastStat(
                     $"{analyzer.NoVineShare * 100:F0}%",
                     "No Vine Alive",
@@ -64,4 +74,8 @@
                     PerformanceTiers.FromThresholds(100 - (analyzer.NoVineShare * 100), 95, 85, 70)),
             ],
         });
+
+    private static string SourceBreakdown(Func<PricklyVineSource, int> count) =>
+        $"{Spells.PricklyVine.Name} casts {count(PricklyVineSource.Cast)}, Spirit Refunds {count(PricklyVineSource.SpiritRefund)}, " +
+        $"{Spells.FluttercallJubilee.Name} {count(PricklyVineSource.FluttercallJubilee)}, {Legendaries.UnrelentingThicket.Name} {count(PricklyVineSource.UnrelentingThicket)}.";
 }

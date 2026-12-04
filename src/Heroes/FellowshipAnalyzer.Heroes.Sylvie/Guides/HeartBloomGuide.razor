@@ -3,55 +3,58 @@
 <GuideSection Title="Heart Bloom">
     <LeftPanel>
         <p>
-            Keep the flutterflies assigned through the ramp into each
-            <SpellLink Spell="Spells.HeartBloom" />.
+            Do your largest Flutterfly Healing right after casting <SpellLink Spell="Spells.HeartBloom" />.
+            A Heart Bloom stores a share of the Flutterfly Healing done while it is alive and none of the healing
+            done before the cast. Each release heals every ally in range for the whole amount stored so far, so
+            healing stored in the first seconds is in every later release.
         </p>
     </LeftPanel>
     <RightPanel>
         <CastOverview Title="Overview" Stats="@BuildOverviewStats()" />
         <CastDetail Title="Every Heart Bloom"
-                    Description="What fed each cast, and what it released."
+                    Description="Each card is one Heart Bloom cast."
                     Casts="@BuildPerCastData()" />
     </RightPanel>
 </GuideSection>
 
 @code {
-    protected override bool IsActive() => Parser.HeartBloomRampAnalyzers.Count > 0;
+    protected override bool IsActive() => Parser.HeartBloomAnalyzers.Count > 0;
 
     private IEnumerable<OverviewStat> BuildOverviewStats()
     {
-        var analyzers = Parser.HeartBloomRampAnalyzers.Select(entry => entry.Analyzer).ToList();
+        var analyzers = Parser.HeartBloomAnalyzers.Select(entry => entry.Analyzer).ToList();
         var casts = analyzers.Sum(analyzer => analyzer.CastCount);
         if (casts == 0) return [];
 
         var withBlueyOnAlly = analyzers.Sum(analyzer => analyzer.CastsWithBlueyOnAlly);
         var fullReleases = analyzers.Sum(analyzer => analyzer.FullyReleasedCasts);
-        var fed = analyzers.Sum(analyzer => analyzer.TotalFed);
+        var stored = analyzers.Sum(analyzer => analyzer.TotalStored);
+        var storedShare = analyzers[0].StoredShare;
 
         return
         [
             new OverviewStat(
                 $"{casts}",
                 "Heart Blooms",
-                $"Casts across every pull, releasing {analyzers.Sum(analyzer => analyzer.TotalReleases)} times against {analyzers.Sum(analyzer => analyzer.TotalExpectedReleases)} expected at your Haste."),
+                $"Heart Bloom casts. {analyzers.Sum(analyzer => analyzer.TotalReleases)} of {analyzers.Sum(analyzer => analyzer.TotalExpectedReleases)} expected releases healed."),
             new OverviewStat(
                 $"{fullReleases}/{casts}",
                 "Fully Released",
-                "Casts that released in full.",
+                "Heart Blooms that healed at every expected release.",
                 PerformanceTiers.FromThresholds((double)fullReleases / casts * 100, 95, 85, 70)),
             new OverviewStat(
                 $"{withBlueyOnAlly}/{casts}",
                 "Bluey On An Ally",
-                "Casts with Bluey on somebody other than Sylvie."),
+                "Heart Blooms cast while Bluey was attached to an ally."),
             new OverviewStat(
-                $"{fed:N0}",
-                "Flutterfly Healing Fed",
-                "Flutterfly healing, overheal included, over the accumulation windows."),
+                $"{stored:N0}",
+                "Healing Stored",
+                $"{storedShare * 100:0.#}% of the Flutterfly Healing done while each Heart Bloom was alive, overheal included."),
         ];
     }
 
     private IEnumerable<PerCastData> BuildPerCastData() =>
-        Parser.HeartBloomRampAnalyzers.ToItemRows(
+        Parser.HeartBloomAnalyzers.ToItemRows(
             Parser,
             analyzer => analyzer.Casts,
             (cast, pull) => new PerCastRow
@@ -63,20 +66,28 @@
                     new PerCastStat(
                         $"{cast.FlutterflyFed:N0}",
                         "Fed In",
-                        $"Flutterfly healing over the {cast.AccumulationMs / 1000.0:F0}s since the previous cast, {cast.FlutterflyOverheal:N0} of it overheal."),
+                        $"Flutterfly Healing done while this Heart Bloom was alive, {cast.FlutterflyOverheal:N0} of it overheal."),
+                    new PerCastStat(
+                        $"{cast.Stored:N0}",
+                        "Stored",
+                        $"{cast.StoredShare * 100:0.#}% of the healing fed in. Each release heals every ally in range for the amount stored so far."),
+                    new PerCastStat(
+                        $"{cast.HealPerAlly:N0}",
+                        "Each Ally",
+                        "Healing the releases did to an ally in range of every one, overheal included. In Bloom multiplies the first releases, and The Mystic multiplies every release by the power it has for your Spirit."),
                     new PerCastStat(
                         $"{cast.TotalHealing:N0}",
                         "Released",
                         $"{cast.Effective:N0} effective healing and {cast.Overheal:N0} overheal."),
                     new PerCastStat(
-                        $"{cast.Releases}/{cast.ExpectedReleases}",
+                        $"{cast.Releases.Count}/{cast.ExpectedReleases}",
                         "Releases",
-                        "Release intervals for this cast.",
+                        "Releases that healed, against the ticks with healing stored before the Heart Bloom or the pull ended.",
                         cast.ReleasedInFull ? QualitativePerformance.Good : QualitativePerformance.Ok),
                     new PerCastStat(
                         cast.BlueyOnAlly ? "On an ally" : cast.BlueyAssigned ? "On Sylvie" : "Unassigned",
                         "Bluey",
-                        "Where Bluey was when the cast went out."),
+                        "Player Bluey was on when Heart Bloom was cast."),
                 ],
             });
 }

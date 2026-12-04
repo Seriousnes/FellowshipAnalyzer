@@ -65,7 +65,28 @@ internal static class SylvieAnalysisFixture
         Gear = [new Item { Id = legendaryItemId, Quality = LegendaryQuality }],
     };
 
+    /// <summary>
+    /// The selected player with The Mystic slotted once per entry of <paramref name="mysticLevels"/>, each on its
+    /// own item, at <paramref name="spiritRating"/> Spirit rating and <paramref name="sapphire"/> Sapphire gem power.
+    /// </summary>
+    public static CombatantInfoEvent CombatantWithTheMystic(int[] mysticLevels, int spiritRating, int sapphire = 0) => new()
+    {
+        SourceId = PlayerId,
+        Spirit = spiritRating,
+        Sapphire = sapphire,
+        Gear =
+        [
+            .. mysticLevels.Select((level, index) => new Item
+            {
+                Id = FirstBlessedItemId + index,
+                Blessings = [new ItemBlessing { Id = TheMysticBlessingId, Level = level, Name = TheMystic.Blessing }],
+            }),
+        ],
+    };
+
     private const int LegendaryQuality = 6;
+    private const int FirstBlessedItemId = 9_001;
+    private const int TheMysticBlessingId = 4_000_190;
 
     public static CastEvent Cast(int timestamp, Spell spell, int targetId = EnemyId, int? mana = null, int manaMax = 1_440) =>
         new()
@@ -109,6 +130,16 @@ internal static class SylvieAnalysisFixture
         TargetId = targetId,
         Ability = new Ability { FSLID = spell.FSLID, Name = spell.Name },
         AbilityGameId = spell.FSLID,
+    };
+
+    public static ApplyBuffStackEvent ApplyBuffStack(int timestamp, Spell spell, int targetId, int stack) => new()
+    {
+        Timestamp = timestamp,
+        SourceId = PlayerId,
+        TargetId = targetId,
+        Ability = new Ability { FSLID = spell.FSLID, Name = spell.Name },
+        AbilityGameId = spell.FSLID,
+        Stack = stack,
     };
 
     public static RefreshBuffEvent RefreshBuff(int timestamp, Spell spell, int targetId) => new()
