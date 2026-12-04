@@ -51,6 +51,25 @@ public sealed class MaidenOfDeathAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_TheBuffIdTheCombatLogWrites_OpensAWindow()
+    {
+        var events = new List<Event>
+        {
+            new ApplyBuffEvent
+            {
+                Timestamp = 1000,
+                SourceId = PlayerId,
+                TargetId = PlayerId,
+                Ability = new Ability { Id = 1002194 },
+            },
+        };
+
+        var analyzer = await AnalyzeAsync(events);
+
+        analyzer.Windows.ShouldHaveSingleItem().OpenedAt.ShouldBe(1000);
+    }
+
+    [Fact]
     public async Task Analyze_MatriarchMacabre_TakesNoPartInTheWindow()
     {
         var events = new List<Event>

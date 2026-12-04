@@ -1,6 +1,8 @@
 using FellowshipAnalyzer.Core.Analysis;
 using FellowshipAnalyzer.Core.Analysis.Normalizers;
+using FellowshipAnalyzer.Core.Common.Items;
 using FellowshipAnalyzer.Core.Common.Spells;
+using RimeSpells = FellowshipAnalyzer.Core.Common.Spells.Rime.Spells;
 using FellowshipAnalyzer.Core.Events;
 using FellowshipAnalyzer.Core.FellowshipLogs;
 
@@ -457,6 +459,95 @@ public sealed class GlobalCooldownTests
         var gcd = Assert.Single(parser.Events.OfType<GlobalCooldownEvent>());
         Assert.Equal(1000, gcd.Timestamp);
         Assert.Equal(1500, gcd.Duration);
+    }
+
+    [Theory]
+    [InlineData(null, 1500)]
+    [InlineData(ThirtyPercentHasteBuffId, 1154)]
+    public async Task Cast_OfAWeaponAbilityAbsentFromTheSpellbook_ShouldUseTheExportGlobalCooldown(int? hasteBuffId, int expectedMs)
+    {
+        List<Event> events = [];
+        if (hasteBuffId is { } buffId) events.Add(CreateApplyBuff(500, buffId));
+        events.Add(CreateCast(1000, Items.FatedStrike.FSLID));
+
+        var (parser, _) = await RunWithGcd(events);
+
+        var gcd = Assert.Single(parser.Events.OfType<GlobalCooldownEvent>());
+        Assert.Equal(expectedMs, gcd.Duration);
+    }
+
+    [Fact]
+    public async Task Cast_OfAWeaponAbilityWithNoExportGlobalCooldown_ShouldNotCreateGcdEvent()
+    {
+        var (parser, _) = await RunWithGcd([CreateCast(1000, Items.SahrilAegis.FSLID)]);
+
+        Assert.Empty(parser.Events.OfType<GlobalCooldownEvent>());
+    }
+
+    [Fact]
+    public async Task Cast_OfARelicAbilityWithAnExportGlobalCooldown_ShouldCreateGcdEvent()
+    {
+        var (parser, _) = await RunWithGcd([CreateCast(1000, Items.Revive.FSLID)]);
+
+        var gcd = Assert.Single(parser.Events.OfType<GlobalCooldownEvent>());
+        Assert.Equal(1500, gcd.Duration);
+    }
+
+    [Fact]
+    public async Task Cast_OfARelicAbilityWithNoExportGlobalCooldown_ShouldNotCreateGcdEvent()
+    {
+        var (parser, _) = await RunWithGcd([CreateCast(1000, Items.MajorInvisibility.FSLID)]);
+
+        Assert.Empty(parser.Events.OfType<GlobalCooldownEvent>());
+    }
+
+    [Fact]
+    public async Task Cast_OfAWeaponAbilityInTheSpellbook_ShouldUseTheSpellbookGcd()
+    {
+        var (parser, _) = await RunWithGcd(
+            [CreateCast(1000, Items.FatedStrike.FSLID)],
+            configureAbilities: a => a.AddSpell(new SpellbookAbility
+            {
+                PrimarySpell = Items.FatedStrike,
+                Category = SpellCategory.Cooldowns,
+                Gcd = new GcdInfo { Static = 1000.0 },
+            }));
+
+        var gcd = Assert.Single(parser.Events.OfType<GlobalCooldownEvent>());
+        Assert.Equal(1000, gcd.Duration);
+    }
+
+    [Fact]
+    public async Task Cast_OfAWeaponAbilityWithASpellbookEntryWithNoGlobalCooldown_ShouldNotCreateGcdEvent()
+    {
+        var (parser, _) = await RunWithGcd(
+            [CreateCast(1000, Items.FatedStrike.FSLID)],
+            configureAbilities: a => a.AddSpell(new SpellbookAbility
+            {
+                PrimarySpell = new Spell { Id = Items.FatedStrike.Id, Name = Items.FatedStrike.Name },
+                Category = SpellCategory.Cooldowns,
+            }));
+
+        Assert.Empty(parser.Events.OfType<GlobalCooldownEvent>());
+    }
+
+    [Fact]
+    public async Task Cast_OfAHeroAbilityAbsentFromTheSpellbook_ShouldNotCreateGcdEvent()
+    {
+        Assert.NotNull(RimeSpells.FrostBolt.GlobalCooldown);
+
+        var (parser, _) = await RunWithGcd([CreateCast(1000, RimeSpells.FrostBolt.FSLID)]);
+
+        Assert.Empty(parser.Events.OfType<GlobalCooldownEvent>());
+    }
+
+    [Fact]
+    public async Task Cast_OfAWeaponAbilityAbsentFromTheSpellbook_ShouldNameTheGcdEventAfterTheAbility()
+    {
+        var (parser, _) = await RunWithGcd([CreateCast(1000, Items.FatedStrike.FSLID)]);
+
+        var gcd = Assert.Single(parser.Events.OfType<GlobalCooldownEvent>());
+        Assert.Equal(Items.FatedStrike.Name, gcd.Ability.Name);
     }
 
     private static ApplyBuffEvent CreateApplyBuff(int timestamp, int spellId) => new()
