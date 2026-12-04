@@ -9,10 +9,10 @@ public static class ArdeosDots
     [
         new(Spells.EngulfingFlames, Spells.EngulfingFlamesDot, StackMethod.ConcurrentInstances),
         new(Spells.SearingBlaze, Spells.SearingBlazeDot, StackMethod.Refresh),
-        new(Spells.FireFrogs, Spells.FireFrogsDot, StackMethod.Refresh),
+        new(Spells.FireFrogs, Spells.FireFrogsDot, StackMethod.Accumulate),
         new(Spells.Incinerate, Spells.IncinerateDot, StackMethod.Stacking),
         new(Spells.FireBall, Spells.FireBallDot, StackMethod.Accumulate),
-        new(Spells.Apocalypse, Spells.ApocalypseDot, StackMethod.Refresh),
+        new(Spells.Apocalypse, Spells.ApocalypseDot, StackMethod.Accumulate),
     ];
 
     public static int Count => All.Count;

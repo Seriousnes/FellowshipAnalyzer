@@ -58,7 +58,7 @@ public sealed class PullAnalyzerSurfaceTests
         Assert.Same(a0, parser.For(pull0).PullBuffAnalyzer);
         Assert.Same(a1, parser.For(pull1).PullBuffAnalyzer);
 
-        Assert.Equal(2, BuffEntries(parser).Count);
+        Assert.Equal(2, parser.PullAnalyzers.Count(entry => entry.Analyzer is PullBuffAnalyzer));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class PullAnalyzerSurfaceTests
 
         Assert.Null(parser.SelectedPull);
         Assert.Equal(2, parser.PullBuffAnalyzers.Count);
-        Assert.Equal(2, BuffEntries(parser).Count);
+        Assert.Equal(2, parser.PullAnalyzers.Count(entry => entry.Analyzer is PullBuffAnalyzer));
 
         var second = parser.Pulls[1];
         parser.SelectedPull = second;
@@ -97,18 +97,15 @@ public sealed class PullAnalyzerSurfaceTests
         var clamped = parser.PullBuffAnalyzers;
         Assert.Single(clamped);
         Assert.Same(second, clamped[0].Pull);
-        Assert.Single(BuffEntries(parser));
+        Assert.Single(parser.PullAnalyzers, entry => entry.Analyzer is PullBuffAnalyzer);
         Assert.All(parser.PullAnalyzers, entry => Assert.Same(second, entry.Pull));
 
         Assert.Equal(2, parser.Pulls.Count);
 
         parser.SelectedPull = null;
         Assert.Equal(2, parser.PullBuffAnalyzers.Count);
-        Assert.Equal(2, BuffEntries(parser).Count);
+        Assert.Equal(2, parser.PullAnalyzers.Count(entry => entry.Analyzer is PullBuffAnalyzer));
     }
-
-    private static List<(PullStartEvent Pull, Analyzer Analyzer)> BuffEntries(CombatLogParser parser) =>
-        [.. parser.PullAnalyzers.Where(entry => entry.Analyzer is PullBuffAnalyzer)];
 
     [Fact]
     public async Task EachAnalysis_ResolvesItsOwnParser_SoOneReportsSurfacesNeverShowAnothers()

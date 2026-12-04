@@ -1,0 +1,357 @@
+@using FellowshipAnalyzer.Core.Common.Spells.Ardeos
+@using FellowshipAnalyzer.Core.Events
+@using FellowshipAnalyzer.Heroes.Ardeos.Core
+@using Spells = FellowshipAnalyzer.Core.Common.Spells.Ardeos.Spells
+@using static FellowshipAnalyzer.Core.Utility.Inflection
+@inherits GuideComponent<ArdeosCombatLogParser>
+@inject ChartPalette Palette
+
+<GuideSection Title="Damage over Time">
+    <LeftPanel>
+        <p>
+            A refresh of <SpellLink Spell="Spells.SearingBlaze" /> lasts its
+            @($"{SearingBlazeDurationSeconds:0.#}") second duration plus the time left, up to @($"{CarryOverSeconds:0.#}") seconds.
+            A <SpellLink Spell="Spells.SearingBlaze" /> cast on a target with more than @($"{CarryOverSeconds:0.#}") seconds
+            left keeps @($"{CarryOverSeconds:0.#}") seconds of that time.
+        </p>
+    </LeftPanel>
+    <RightPanel>
+        <CastOverview Title="Damage over Time Overview" Stats="@BuildOverviewStats()" />
+        <CastDetail Title="Damage over Time by Pull"
+                    Description="Each row is one pull. Single-target pulls are measured on the primary target, AoE pulls on every enemy."
+                    Casts="@BuildPerCastData()" />
+    </RightPanel>
+</GuideSection>
+
+@code {
+    protected override bool IsActive() => Parser.ArdeosDotAnalyzers.Count > 0;
+
+    private static double SearingBlazeDurationSeconds => SpellTuning.SearingBlazeDot.DotDuration;
+
+    private static double CarryOverSeconds => SpellTuning.SearingBlazeDot.DotDuration * EffectRefresh.DurationCarryOverLimit;
+
+    private IEnumerable<OverviewStat> BuildOverviewStats()
+    {
+        var stats = new List<OverviewStat>();
+        var entries = Parser.ArdeosDotAnalyzers
+            .Where(entry => entry.Analyzer is ArdeosDotUptimeAnalyzer)
+            .Select(entry => (entry.Pull, Analyzer: (ArdeosDotUptimeAnalyzer)entry.Analyzer))
+            .ToList();
+
+        var bossAnalyzers = entries
+            .Where(entry => entry.Pull.Targets == PullKind.Single && entry.Pull.IsBoss)
+            .Select(entry => entry.Analyzer)
+            .ToList();
+
+        if (bossAnalyzers.Count > 0)
+        {
+            foreach (var dot in bossAnalyzers[0].Uptimes.Select(entry => entry.Dot))
+            {
+                var measured = bossAnalyzers
+                    .Select(analyzer => analyzer.Uptimes.FirstOrDefault(entry => entry.Dot.EffectId == dot.EffectId))
+                    .OfType<DotUptime>()
+                    .ToList();
+                var uptime = (int)Math.Round(measured.Average(entry => entry.Uptime * 100));
+                stats.Add(new OverviewStat(
+                    $"{uptime}%",
+                    $"{dot.Effect.Name} Boss Uptime",
+                    $"Average {dot.Effect.Name} uptime on the primary target across every boss pull.",
+                    IsSearingBlaze(dot) ? SearingBlazeGuide.UptimeTier(uptime) : null));
+            }
+        }
+
+        var clips = 0;
+        var refreshes = 0;
+        foreach (var (pull, analyzer) in entries)
+        {
+            var (pullClips, pullRefreshes) = CastRefreshes(analyzer, pull);
+            clips += pullClips;
+            refreshes += pullRefreshes;
+        }
+
+        if (entries.Count > 0)
+        {
+            stats.Add(new OverviewStat(
+                $"{clips}/{refreshes}",
+                "Clipped Early",
+                ClipTooltip(entries[0].Analyzer),
+                ClipTier(clips, refreshes)));
+        }
+
+        if (bossAnalyzers.Count > 0)
+        {
+            var late = bossAnalyzers.Sum(analyzer => analyzer.Uptimes.Sum(entry => entry.LateReapplications.Count()));
+            stats.Add(new OverviewStat(
+                $"{late}",
+                "Reapplied Late",
+                "Applications made after the effect was off the primary target, across every boss pull."));
+        }
+
+        var stacked = entries
+            .Select(entry => IncinerateOf(entry.Analyzer))
+            .OfType<DotUptime>()
+            .Where(entry => entry.StackSamples.Count > 0)
+            .ToList();
+        if (stacked.Count > 0)
+        {
+            stats.Add(new OverviewStat(
+                $"{stacked.Max(entry => entry.PeakStacks)}",
+                $"{stacked[0].Dot.Effect.Name} Peak Stacks",
+                $"The most {stacked[0].Dot.Effect.Name} stacks on one enemy in any pull."));
+        }
+
+        return stats;
+    }
+
+    private IEnumerable<PerCastData> BuildPerCastData() =>
+        Parser.ArdeosDotAnalyzers.ToPullRows(Parser, (analyzer, pull) => analyzer switch
+        {
+            ArdeosDotUptimeAnalyzer uptime when pull.Targets == PullKind.Multi => BuildPackRow(uptime, pull),
+            ArdeosDotUptimeAnalyzer uptime => BuildSingleRow(uptime, pull),
+            _ => throw new InvalidOperationException($"Unexpected Ardeos DoT analyzer {analyzer.GetType().Name}"),
+        });
+
+    private PerCastRow BuildSingleRow(ArdeosDotUptimeAnalyzer analyzer, PullStartEvent pull)
+    {
+        var sampled = analyzer.PullDurationMs > 0;
+        var stats = new List<PerCastStat>();
+        QualitativePerformance? worst = null;
+
+        foreach (var entry in analyzer.Uptimes)
+        {
+            var percent = (int)Math.Round(entry.Uptime * 100);
+            QualitativePerformance? tier = sampled && pull.IsBoss && IsSearingBlaze(entry.Dot)
+                ? SearingBlazeGuide.UptimeTier(percent)
+                : null;
+            stats.Add(new PerCastStat(
+                $"{percent}%",
+                entry.Dot.Effect.Name,
+                $"Share of the pull {entry.Dot.Effect.Name} was active on the primary target.",
+                Performance: tier));
+            worst = Worse(worst, tier);
+        }
+
+        var (clips, refreshes) = CastRefreshes(analyzer, pull);
+        var clipTier = ClipTier(clips, refreshes);
+        stats.Add(new PerCastStat(
+            $"{clips}/{refreshes}",
+            "Clipped Early",
+            ClipTooltip(analyzer),
+            Performance: clipTier));
+        worst = Worse(worst, clipTier);
+
+        var late = analyzer.Uptimes.Sum(entry => entry.LateReapplications.Count());
+        stats.Add(new PerCastStat(
+            $"{late}",
+            "Reapplied Late",
+            "Applications made after the effect was off the primary target."));
+
+        if (IncinerateOf(analyzer) is { StackSamples.Count: > 0 } incinerate)
+        {
+            stats.Add(new PerCastStat(
+                $"{incinerate.AverageStacks:0.0} avg / {incinerate.PeakStacks} peak",
+                $"{incinerate.Dot.Effect.Name} Stacks",
+                $"{incinerate.Dot.Effect.Name} stacks on the primary target, averaged over the time it was active, and the most it had."));
+        }
+
+        AdditionalContent? chart = null;
+        if (analyzer.Uptimes.Any(entry => entry.Windows.Count > 0))
+        {
+            var samples = ChartSamples(analyzer, pull);
+            var bands = ChartBands(analyzer, samples);
+            chart = new AdditionalContent(
+                "Active Effects Through The Pull",
+                @<AuraStackGraph @key="pull"
+                                 Samples="@samples"
+                                 Bands="@bands"
+                                 YAxisTitle="Active effects"
+                                 Height="240" />);
+        }
+
+        return new PerCastRow
+        {
+            Performance = worst ?? QualitativePerformance.Ok,
+            Stats = [.. stats],
+            AdditionalContent = chart,
+            Details = @<div>@BuildSingleNote(analyzer)</div>,
+        };
+    }
+
+    private PerCastRow BuildPackRow(ArdeosDotUptimeAnalyzer analyzer, PullStartEvent pull)
+    {
+        var stats = new List<PerCastStat>();
+
+        foreach (var entry in analyzer.Uptimes)
+        {
+            if (entry.PackUptime is not { } packUptime) continue;
+
+            stats.Add(new PerCastStat(
+                $"{(int)Math.Round(packUptime * 100)}%",
+                entry.Dot.Effect.Name,
+                $"Share of the time the pull's enemies were alive that {entry.Dot.Effect.Name} was active on them. It was active on {entry.Targets} {Plural(entry.Targets, "enemy", "enemies")}."));
+        }
+
+        var (clips, refreshes) = CastRefreshes(analyzer, pull);
+        var clipTier = ClipTier(clips, refreshes);
+        stats.Add(new PerCastStat(
+            $"{clips}/{refreshes}",
+            "Clipped Early",
+            ClipTooltip(analyzer),
+            Performance: clipTier));
+
+        if (IncinerateOf(analyzer) is { StackSamples.Count: > 0 } incinerate)
+        {
+            stats.Add(new PerCastStat(
+                $"{incinerate.AverageStacks:0.0} avg / {incinerate.PeakStacks} peak",
+                $"{incinerate.Dot.Effect.Name} Stacks",
+                $"{incinerate.Dot.Effect.Name} stacks on the enemy with the most {incinerate.Dot.Effect.Name} time, averaged over the time it was active, and the most it had."));
+        }
+
+        return new PerCastRow
+        {
+            Performance = clipTier ?? QualitativePerformance.Ok,
+            Stats = [.. stats],
+        };
+    }
+
+    private static (int Clips, int Refreshes) CastRefreshes(ArdeosDotUptimeAnalyzer analyzer, PullStartEvent pull)
+    {
+        var clips = 0;
+        var refreshes = 0;
+        foreach (var entry in analyzer.Uptimes)
+        {
+            foreach (var application in CastRefreshesOf(entry, pull))
+            {
+                refreshes++;
+                if (application.ClippedEarly) clips++;
+            }
+        }
+        return (clips, refreshes);
+    }
+
+    private static IEnumerable<DotApplication> CastRefreshesOf(DotUptime entry, PullStartEvent pull)
+    {
+        if (entry.Dot is not { StackMethod: StackMethod.Refresh, Cast: { } cast }) return [];
+
+        var applications = pull.Targets == PullKind.Multi ? entry.PackApplications : entry.Applications;
+        return applications.Where(application => application.Refresh && application.AppliedBy == cast.FSLID.Value);
+    }
+
+    private static string ClipTooltip(ArdeosDotUptimeAnalyzer analyzer)
+    {
+        var casts = analyzer.Uptimes
+            .Where(entry => entry.Dot is { StackMethod: StackMethod.Refresh, Cast: not null })
+            .Select(entry => entry.Dot.Cast!.Name)
+            .ToList();
+        var subject = casts.Count == 0 ? "Casts" : $"{JoinNames(casts)} casts";
+        return $"{subject} that refreshed their effect with more time left than a refresh keeps. Each effect counts only the refreshes its own cast made.";
+    }
+
+    private static List<int> ChartSamples(ArdeosDotUptimeAnalyzer analyzer, PullStartEvent pull)
+    {
+        var samples = new SortedSet<int> { pull.StartTime, pull.EndTime };
+        foreach (var entry in analyzer.Uptimes)
+        {
+            foreach (var window in entry.Windows)
+            {
+                samples.Add(Math.Clamp(window.Start, pull.StartTime, pull.EndTime));
+                samples.Add(Math.Clamp(window.End, pull.StartTime, pull.EndTime));
+            }
+        }
+        return [.. samples];
+    }
+
+    private List<AuraStackBand> ChartBands(ArdeosDotUptimeAnalyzer analyzer, List<int> samples)
+    {
+        var bands = new List<AuraStackBand>(analyzer.Uptimes.Count);
+        foreach (var entry in analyzer.Uptimes)
+        {
+            var values = new int[samples.Count];
+            for (var i = 0; i < samples.Count; i++)
+                values[i] = entry.Windows.Any(window => window.Start <= samples[i] && samples[i] < window.End) ? 1 : 0;
+
+            bands.Add(new AuraStackBand(
+                entry.Dot.Effect.Name,
+                ArdeosChartColors.Dots.Series(Palette, ArdeosDots.IndexOf(entry.Dot)),
+                [.. values]));
+        }
+        return bands;
+    }
+
+    private static string BuildSingleNote(ArdeosDotUptimeAnalyzer analyzer)
+    {
+        var missing = analyzer.Uptimes.Where(entry => entry.Windows.Count == 0).Select(entry => entry.Dot.Effect.Name).ToList();
+        if (missing.Count == analyzer.Uptimes.Count)
+            return "No damage-over-time effect was applied on this pull.";
+
+        var notes = new List<string>();
+        if (missing.Count > 0)
+            notes.Add($"{JoinNames(missing)} {(missing.Count == 1 ? "was" : "were")} never applied");
+
+        foreach (var entry in analyzer.Uptimes)
+        {
+            if (entry.GapCount == 0) continue;
+
+            notes.Add($"{entry.Dot.Effect.Name} was off the primary target {entry.GapCount} {Plural(entry.GapCount, "time", "times")} for {TimeFormat.Seconds(entry.TotalGapMs, 1)}");
+        }
+
+        foreach (var entry in analyzer.Uptimes)
+        {
+            if (entry.Dot.Cast is not { } cast) continue;
+
+            var clipped = entry.Refreshes
+                .Where(application => application.AppliedBy == cast.FSLID.Value && application.ClippedEarly)
+                .ToList();
+            if (clipped.Count == 0 || entry.Dot.StackMethod != StackMethod.Refresh) continue;
+
+            var note = $"{clipped.Count} {cast.Name} {Plural(clipped.Count, "cast", "casts")} refreshed {entry.Dot.Effect.Name} early";
+            var averageLost = (int)clipped.Average(application => application.LostMs);
+            if (averageLost > 0)
+                note += $", removing {TimeFormat.Seconds(averageLost, 1)} on average";
+            notes.Add(note);
+        }
+
+        if (notes.Count == 0)
+            return "Every effect applied stayed on the primary target with no late reapplication and no early refresh.";
+
+        return Sentence(notes);
+    }
+
+    private static bool IsSearingBlaze(Dot dot) => dot.EffectId == ArdeosDots.SearingBlaze.EffectId;
+
+    private static DotUptime? IncinerateOf(ArdeosDotUptimeAnalyzer analyzer) =>
+        analyzer.Uptimes.FirstOrDefault(entry => entry.Dot.EffectId == ArdeosDots.Incinerate.EffectId);
+
+    private static string Sentence(List<string> notes)
+    {
+        var joined = string.Join("; ", notes);
+        return $"{char.ToUpperInvariant(joined[0])}{joined[1..]}.";
+    }
+
+    private static string JoinNames(List<string> names)
+    {
+        if (names.Count == 1)
+            return names[0];
+
+        var builder = new System.Text.StringBuilder();
+        for (var i = 0; i < names.Count; i++)
+        {
+            if (i > 0)
+                builder.Append(i == names.Count - 1 ? " and " : ", ");
+            builder.Append(names[i]);
+        }
+        return builder.ToString();
+    }
+
+    private static QualitativePerformance? Worse(QualitativePerformance? left, QualitativePerformance? right)
+    {
+        if (left is not { } first) return right;
+        if (right is not { } second) return left;
+        return first < second ? first : second;
+    }
+
+    private static QualitativePerformance? ClipTier(int clips, int refreshes) =>
+        refreshes == 0
+            ? null
+            : PerformanceTiers.FromThresholds(100 - (int)Math.Round((double)clips / refreshes * 100), 90, 75, 50);
+}

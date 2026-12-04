@@ -69,6 +69,28 @@ public sealed class BuffEventDeserializationTests
     }
 
     [Fact]
+    public void RefreshDebuff_HasTheLoggedDurationAndTheApplyingAbility()
+    {
+        var e = Read<RefreshDebuffEvent>("""
+            {"timestamp":1623967,"type":"refreshdebuff","sourceID":4,"targetID":30,"abilityGameID":1001587,"fight":7,"duration":37195,"extraAbilityGameID":1587}
+            """);
+
+        e.Duration.ShouldBe(37195);
+        e.ExtraAbilityGameId.Value.ShouldBe(1587);
+    }
+
+    [Fact]
+    public void ApplyDebuffStack_HasTheApplyingAbility()
+    {
+        var e = Read<ApplyDebuffStackEvent>("""
+            {"timestamp":1623967,"type":"applydebuffstack","sourceID":4,"targetID":30,"abilityGameID":1001587,"fight":7,"stack":3,"duration":8000,"extraAbilityGameID":1587}
+            """);
+
+        e.Stack.ShouldBe(3);
+        e.ExtraAbilityGameId.Value.ShouldBe(1587);
+    }
+
+    [Fact]
     public void RemoveBuff_HasNoDurationAndNoExpectedEnd()
     {
         var e = Read<RemoveBuffEvent>("""

@@ -19,6 +19,7 @@ namespace FellowshipAnalyzer.Heroes.Ardeos.Analysis;
 [AddAnalyzer<DetonateEfficiencyAnalyzer>]
 [AddAnalyzer<SearingBlazeSpreadAnalyzer>]
 [AddAnalyzer<SearingBlazeUptimeAnalyzer>]
+[AddAnalyzer<ArdeosDotUptimeAnalyzer>]
 [AddAnalyzer<DevouringFlameAnalyzer>]
 [AddAnalyzer<ExplosivoAnalyzer>]
 public sealed partial class ArdeosCombatLogParser : CombatLogParser

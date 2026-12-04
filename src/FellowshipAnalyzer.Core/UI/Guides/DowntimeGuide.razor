@@ -1,0 +1,85 @@
+@inherits GuideComponent<CombatLogParser>
+
+<GuideSection Title="Downtime">
+    <LeftPanel>
+        <p>
+            Keep casting through every pull. Begin the next cast or channel as soon as the last one, or its
+            Global Cooldown, ends.
+        </p>
+        @if (IsHealer)
+        {
+            <p>When no ally needs healing, cast a damage ability rather than wait.</p>
+        }
+        <p>
+            Gaps between casts are red on the top bar of each pull's timeline.
+            @if (IsHealer)
+            {
+                <text>Time on abilities that heal or shield is green on the bar beneath it. </text>
+            }
+            Each cast's Global Cooldown is grey and its cast or channel time is blue. Each cast has its
+            ability's icon when the timeline is wide enough.
+        </p>
+        <p>A cast of any ability is better than no cast.</p>
+    </LeftPanel>
+    <RightPanel>
+        <CastOverview Title="Downtime Overview" Stats="@BuildOverviewStats()" />
+        <CastDetail Title="Downtime by Pull"
+                    Description="Each row is one pull."
+                    Casts="@BuildPullRows()" />
+    </RightPanel>
+</GuideSection>
+
+@code {
+    protected override bool IsActive() => Analyzers().Count > 0;
+
+    private bool IsHealer => Parser.Hero?.Role == HeroRole.Healer;
+
+    private static readonly string UptimeRule =
+        $"Share of pull time spent casting, channeling or on the Global Cooldown. A pause under {TimeFormat.Seconds(DowntimeAnalyzer.MinimumGapMs, 1)} counts as active.";
+
+    private const string HealingRule =
+        "Share of pull time spent casting, channeling or on the Global Cooldown of an ability that heals or shields.";
+
+    private List<PullAnalyzer<DowntimeAnalyzer>> Analyzers() =>
+        [.. Parser.PullAnalyzers
+            .Where(entry => entry.Analyzer is DowntimeAnalyzer)
+            .Select(entry => new PullAnalyzer<DowntimeAnalyzer>(entry.Pull, (DowntimeAnalyzer)entry.Analyzer))];
+
+    private IEnumerable<OverviewStat> BuildOverviewStats()
+    {
+        var analyzers = Analyzers().Select(entry => entry.Analyzer).ToList();
+        var pullMs = analyzers.Sum(analyzer => analyzer.PullDurationMs);
+        var stats = new List<OverviewStat>
+        {
+            new(NumberFormat.Share(analyzers.Sum(analyzer => analyzer.ActiveMs), pullMs, 1), "Ability Uptime", UptimeRule),
+        };
+
+        if (IsHealer)
+            stats.Add(new(NumberFormat.Share(analyzers.Sum(analyzer => analyzer.HealingActiveMs), pullMs, 1), "Healing Uptime", HealingRule));
+
+        return stats;
+    }
+
+    private IEnumerable<PerCastData> BuildPullRows() =>
+        Analyzers().ToPullRows(Parser, (analyzer, pull) => new PerCastRow
+        {
+            Performance = null,
+            Stats = BuildPullStats(analyzer),
+            AdditionalContent = new AdditionalContent(
+                "Casting Through The Pull",
+                @<DowntimeTimeline @key="pull" Analyzer="analyzer" ShowHealing="IsHealer" DungeonStartTime="DungeonStartTime" />),
+        });
+
+    private PerCastStat[] BuildPullStats(DowntimeAnalyzer analyzer)
+    {
+        var stats = new List<PerCastStat>
+        {
+            new(NumberFormat.Percent(analyzer.ActiveShare, 1), "Ability Uptime", UptimeRule),
+        };
+
+        if (IsHealer)
+            stats.Add(new(NumberFormat.Percent(analyzer.HealingActiveShare, 1), "Healing Uptime", HealingRule));
+
+        return [.. stats];
+    }
+}
