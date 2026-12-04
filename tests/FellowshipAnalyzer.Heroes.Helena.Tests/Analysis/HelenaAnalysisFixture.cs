@@ -155,6 +155,18 @@ internal static class HelenaAnalysisFixture
     public static DamageEvent ToughnessSample(int timestamp, int toughness, int toughnessMax = 1_000) =>
         DamageTaken(timestamp, 0, 0, 0, toughness: toughness, toughnessMax: toughnessMax);
 
+    /// <summary>An enemy cast on the player, with the player's Toughness in its target resources.</summary>
+    public static CastEvent EnemyCast(int timestamp, int toughness, int toughnessMax = 1_000) => new()
+    {
+        Timestamp = timestamp,
+        SourceId = EnemyId,
+        SourceInstance = 1,
+        TargetId = PlayerId,
+        Ability = new Ability { FSLID = PhysicalAbility.FSLID, Name = PhysicalAbility.Name },
+        AbilityGameId = PhysicalAbility.FSLID,
+        TargetResources = Resources(toughness, toughnessMax),
+    };
+
     public static ApplyBuffEvent ApplyBuff(int timestamp, Spell spell) => new()
     {
         Timestamp = timestamp,

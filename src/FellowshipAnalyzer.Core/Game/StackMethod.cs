@@ -13,7 +13,8 @@ public enum StackMethod
 
     /// <summary>
     /// A single instance with a stack count, each stack adding intensity to every tick. A fresh
-    /// application keeps the stacks and extends the window under the pandemic rule.
+    /// application keeps the stacks and restarts the duration. <see cref="EffectRefresh.DurationCarryOverLimit"/>
+    /// gives the time an effect with the carry-over tag keeps.
     /// </summary>
     Stacking,
 
@@ -24,8 +25,9 @@ public enum StackMethod
     ConcurrentInstances,
 
     /// <summary>
-    /// A single instance with neither stacks nor a pool. A fresh application only refreshes the
-    /// window, under the pandemic rule.
+    /// A single instance with neither stacks nor a pool. A fresh application restarts the duration.
+    /// <see cref="EffectRefresh.DurationCarryOverLimit"/> gives the time an effect with the carry-over
+    /// tag keeps.
     /// </summary>
     Refresh,
 }

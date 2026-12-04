@@ -654,6 +654,12 @@ public sealed partial class SpellUsableTests
             },
             new SpellbookAbility
             {
+                PrimarySpell = new Spell { Id = DispelSpellId, Name = "Dispel Spell", Cooldown = (double)CdSecondsDispel },
+                Category = SpellCategory.Utility,
+                CooldownStartsOnDispel = true,
+            },
+            new SpellbookAbility
+            {
                 PrimarySpell = new Spell { Id = TwoChargeId, Name = "Two Charge", Cooldown = 20, Charges = 2 },
                 AdditionalSpells = [new Spell { Id = TwoChargeAdditionalId, Name = "Two Charge Additional" }],
                 Category = SpellCategory.Rotational,

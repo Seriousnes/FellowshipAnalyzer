@@ -1,18 +1,13 @@
-query GetEvents($code: String!, $fightIDs: [Int], $sourceID: Int!) {
+query GetEvents($code: String!, $fightIDs: [Int], $sourceID: Int!, $includeDungeon: Boolean!, $startTime: Float!, $endTime: Float!) {
   reportData {
     report(code: $code) {
-      fights(fightIDs: $fightIDs) {
+      fights(fightIDs: $fightIDs) @include(if: $includeDungeon) {
         inProgress
-        startTime
-        dungeonPulls {
-          encounterID
-          startTime
-          endTime
-          name
-        }
+        endTime
       }
-      events(fightIDs: $fightIDs, sourceID: $sourceID, includeResources: true) {
+      events(fightIDs: $fightIDs, sourceID: $sourceID, startTime: $startTime, endTime: $endTime, includeResources: true, limit: 10000) {
         data
+        nextPageTimestamp
       }
     }
   }

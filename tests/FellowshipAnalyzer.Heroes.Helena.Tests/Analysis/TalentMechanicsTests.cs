@@ -179,13 +179,14 @@ public sealed class TalentMechanicsTests
     }
 
     [Fact]
-    public async Task ShieldMastery_SizesItsReductionFromToughnessAtTheMomentOfTheHit()
+    public async Task ShieldMastery_SizesItsReductionFromToughnessAtTheHit()
     {
         var parser = await AnalyzeWithTalents(
             [Talents.ShieldMastery],
             Cast(PullStart + 1_000, Spells.ShieldThrow),
             Cast(PullStart + 1_100, Spells.ShieldsUp),
-            DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 1_000));
+            EnemyCast(PullStart + 1_500, 1_000),
+            DamageTaken(PullStart + 2_000, 100, 100, 0));
 
         var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
 
@@ -195,12 +196,102 @@ public sealed class TalentMechanicsTests
     }
 
     [Fact]
+    public async Task ShieldMastery_AHitWithNoToughnessOfItsOwn_TakesTheEarlierShare()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            Cast(PullStart + 1_000, Spells.ShieldThrow),
+            Cast(PullStart + 1_100, Spells.ShieldsUp),
+            EnemyCast(PullStart + 1_500, 500),
+            DamageTaken(PullStart + 2_000, 100, 100, 0));
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
+        analyzer.HitsTaken.ShouldBe(1);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe((int)((21_000 * 0.05) + (30_000 * 0.05)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShieldMastery_AHitAndAnEnemyCastAtTheSameTimestamp_TakeTheHigherEarlierShare(bool castFirst)
+    {
+        var hit = DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 200);
+        var cast = EnemyCast(PullStart + 2_000, 200);
+
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            [
+                Cast(PullStart + 1_000, Spells.ShieldThrow),
+                Cast(PullStart + 1_100, Spells.ShieldsUp),
+                EnemyCast(PullStart + 1_500, 1_000),
+                .. castFirst ? new Event[] { cast, hit } : [hit, cast],
+            ]);
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
+        analyzer.HitsTaken.ShouldBe(1);
+        analyzer.CooldownReduction.Total.ShouldBe((int)((21_000 * 0.1) + (30_000 * 0.1)));
+    }
+
+    [Fact]
+    public async Task ShieldMastery_AHitWithNoEarlierSample_TakesItsOwnShare()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            Cast(PullStart + 1_000, Spells.ShieldThrow),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 1_000));
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
+        analyzer.HitsTaken.ShouldBe(1);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe((int)((21_000 * 0.1) + (30_000 * 0.1)));
+    }
+
+    [Fact]
+    public async Task ShieldMastery_AHitWithAHigherToughnessOfItsOwn_TakesItsOwnShare()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            Cast(PullStart + 1_000, Spells.ShieldThrow),
+            Cast(PullStart + 1_100, Spells.ShieldsUp),
+            EnemyCast(PullStart + 1_500, 500),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 1_000));
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
+        analyzer.HitsTaken.ShouldBe(1);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe((int)((21_000 * 0.1) + (30_000 * 0.1)));
+    }
+
+    [Fact]
+    public async Task ShieldMastery_GeneratesNothingFromABlockedHit()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.ShieldMastery],
+            Cast(PullStart + 1_000, Spells.ShieldThrow),
+            Cast(PullStart + 1_100, Spells.ShieldsUp),
+            EnemyCast(PullStart + 1_500, 1_000),
+            DamageTaken(PullStart + 2_000, 0, 1_000, 0, blocked: 1_000, hitType: HitType.Block));
+
+        var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
+
+        analyzer.HitsTaken.ShouldBe(0);
+        analyzer.HitsWithoutToughness.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ShieldMastery_GeneratesNothingFromAHitTakenAtDepletedToughness()
     {
         var parser = await AnalyzeWithTalents(
             [Talents.ShieldMastery],
             Cast(PullStart + 1_000, Spells.ShieldThrow),
-            DamageTaken(PullStart + 2_000, 100, 100, 0, toughness: 0));
+            EnemyCast(PullStart + 1_500, 0),
+            DamageTaken(PullStart + 2_000, 100, 100, 0));
 
         var analyzer = parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull();
 
@@ -326,6 +417,77 @@ public sealed class TalentMechanicsTests
     }
 
     [Fact]
+    public async Task MasterOfWar_TakesTwoTenthsOfASecondOffGrandMeleeForEveryBlock()
+    {
+        const int blocks = 3;
+        var checkAt = PullStart + 5_000;
+        var parser = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            Cast(PullStart + 1_000, Spells.GrandMelee),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Block),
+            DamageTaken(PullStart + 2_100, 100, 100, 0, hitType: HitType.Block),
+            DamageTaken(PullStart + 2_200, 100, 100, 0, hitType: HitType.Block));
+        var baseline = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            Cast(PullStart + 1_000, Spells.GrandMelee));
+
+        var analyzer = parser.GetModule<MasterOfWarAnalyzer>().ShouldNotBeNull();
+        var reduction = blocks * MasterOfWarAnalyzer.GrandMeleeReductionMs;
+
+        MasterOfWarAnalyzer.GrandMeleeReductionMs.ShouldBe(200);
+        analyzer.Blocks.ShouldBe(blocks);
+        analyzer.CooldownReduction.Total.ShouldBe(reduction);
+        analyzer.CooldownReduction.Effective.ShouldBe(reduction);
+        parser.GetModule<SpellUsable>().ShouldNotBeNull().CooldownRemaining(Spells.GrandMelee.FSLID, checkAt)
+            .ShouldBe(baseline.GetModule<SpellUsable>().ShouldNotBeNull()
+                .CooldownRemaining(Spells.GrandMelee.FSLID, checkAt) - reduction);
+    }
+
+    [Fact]
+    public async Task MasterOfWar_IgnoresAHitThatWasNotBlocked()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            Cast(PullStart + 1_000, Spells.GrandMelee),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Normal));
+
+        var analyzer = parser.GetModule<MasterOfWarAnalyzer>().ShouldNotBeNull();
+
+        analyzer.Blocks.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe(0);
+        analyzer.CooldownReduction.Effective.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task MasterOfWar_CountsABlockWhileGrandMeleeIsAvailableAsUnused()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Block));
+
+        var analyzer = parser.GetModule<MasterOfWarAnalyzer>().ShouldNotBeNull();
+
+        analyzer.Blocks.ShouldBe(1);
+        analyzer.CooldownReduction.Total.ShouldBe(MasterOfWarAnalyzer.GrandMeleeReductionMs);
+        analyzer.CooldownReduction.Effective.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task MasterOfWar_IsAbsentForABuildThatDidNotTakeIt()
+    {
+        var checkAt = PullStart + 5_000;
+        var parser = await Analyze(
+            Cast(PullStart + 1_000, Spells.GrandMelee),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Block));
+        var baseline = await Analyze(Cast(PullStart + 1_000, Spells.GrandMelee));
+
+        parser.GetModule<MasterOfWarAnalyzer>().ShouldBeNull();
+        parser.GetModule<SpellUsable>().ShouldNotBeNull().CooldownRemaining(Spells.GrandMelee.FSLID, checkAt)
+            .ShouldBe(baseline.GetModule<SpellUsable>().ShouldNotBeNull()
+                .CooldownRemaining(Spells.GrandMelee.FSLID, checkAt));
+    }
+
+    [Fact]
     public async Task MartialCommand_RaisesSpiritForTheWholeDungeon()
     {
         var parser = await AnalyzeWithTalents([Talents.MartialCommand]);
@@ -348,7 +510,8 @@ public sealed class TalentMechanicsTests
             [Talents.ShieldMastery],
             Cast(PullStart - 500, Spells.MeasuredStrike),
             Cast(PullStart - 400, Spells.ShieldThrow),
-            DamageTaken(PullStart - 300, 100, 100, 0, toughness: 1_000));
+            EnemyCast(PullStart - 350, 1_000),
+            DamageTaken(PullStart - 300, 100, 100, 0));
 
         parser.GetModule<ShieldMasteryAnalyzer>().ShouldNotBeNull().HitsTaken.ShouldBe(1);
         parser.VeteranOfWarAnalyzers.ShouldHaveSingleItem().Analyzer.CooldownReduction.Total.ShouldBe(0);

@@ -1004,6 +1004,75 @@
     "firstProcChanceFloorDivisor": 8,
     "longestDrought": 1000
   },
+  "damageAbsorption": {
+    "displayText": "The effects with the tag split the hit after mitigation, in order of capacity, least first. Capacity is pool \u00F7 (consumption scaler \u00D7 crit factor). Each pass gives every effect the share D \u00F7 n. When the least capacity is above the share, every effect absorbs the share, its pool loses share \u00D7 consumption scaler \u00D7 crit factor, and the hit is absorbed. Otherwise the effect of least capacity absorbs its capacity and ends, and the rest of the hit goes through mitigation and the effects left again. Health loses max(round(T \u00D7 DamageMitigationScale) \u2212 A, 0). The crit factor is one roll for each effect and hit, with chance 2c \u00F7 (1 \u002B c).",
+    "loggedAmountText": "amount = clamp(|H \u002B A| \u2212 absorption left, 0, Health \u2212 MinHealth). hitPoints = Health before the hit \u2212 amount. absorption = the sum of the pools after the hit. absorbed = A \u002B the reductions of the hooks after the effects. The amount of each DAMAGE_ABSORBED line is the damage one effect absorbed.",
+    "symbols": [
+      {
+        "symbol": "D",
+        "meaning": "damage left of the hit after mitigation"
+      },
+      {
+        "symbol": "n",
+        "meaning": "number of effects with the tag on the target"
+      },
+      {
+        "symbol": "T",
+        "meaning": "damage absorbed plus damage left when the passes end"
+      },
+      {
+        "symbol": "A",
+        "meaning": "damage absorbed by the effects"
+      },
+      {
+        "symbol": "H",
+        "meaning": "Health lost, after the hooks"
+      },
+      {
+        "symbol": "c",
+        "meaning": "CritChance of the effect\u0027s instigator"
+      }
+    ],
+    "effectTag": "EffectType.Absorption",
+    "poolMagnitude": "SetByCaller.System.EffectAbsorptionPool",
+    "consumptionScalerMagnitude": "SetByCaller.System.EffectAbsorptionConsumptionScaler",
+    "defaultConsumptionScaler": 1,
+    "deductionCritScaler": 0.5,
+    "critChanceAttribute": "CritChance",
+    "mostPasses": 30
+  },
+  "stagger": {
+    "period": 3,
+    "periodRow": "Stagger.Period",
+    "buckets": 5,
+    "bucketsRow": "Stagger.AmountOfBuckets",
+    "maxHealthPercentage": 0.6,
+    "maxHealthPercentageRow": "Stagger.MaxHealthPercentage",
+    "damageEffect": "GE_Shared_Stagger_Damage",
+    "damageSetByCallerTag": "SetByCaller.Damage",
+    "displayText": "A part p added part-way through a period puts p\u00B7f/(n\u22121\u002Bf) in the first bucket and p/(n\u22121\u002Bf) in each other bucket, f the share of the period left. While the pool holds Stagger, each period deals the first bucket (at most the pool) and shifts the buckets forward. The period\u0027s countdown pauses while the pool is empty and resumes at the next add. A removal outside a tick scales every bucket by the share of Stagger left.",
+    "maxHealthAttribute": "MaxHealth",
+    "damageAdditionFactorAttribute": "StaggerDamageAdditionFactor",
+    "healReductionFactorAttribute": "StaggerHealReductionFactor",
+    "healAffectStaggerTag": "EffectLogic.HealAffectStagger",
+    "damageIgnoreStaggerTags": [
+      "EffectType.Environmental",
+      "EffectLogic.DamageIgnoreStagger"
+    ],
+    "modifyExecution": "CRModifyStaggerExecution",
+    "modifySetByCallerTag": "SetByCaller.Stagger",
+    "loggedResourceType": 7,
+    "capText": "An add takes min(part, cap \u2212 pool), with cap = maxHealthPercentage \u00D7 the owner\u0027s MaxHealth at that add. A pool above the cap takes no part of an add and stays as it is. A hit keeps the part the pool does not take as Health damage. A removal has no cap.",
+    "removalText": "A delta d \u2264 0 sets the pool to max(pool \u002B d, 0) and scales every bucket by the share of Stagger left. A heal with healAffectStaggerTag removes clamp(heal \u00D7 healReductionFactorAttribute, 0, pool), and the heal loses that amount. A factor of 0 removes none. modifyExecution adds the magnitude of modifySetByCallerTag unscaled. A tick removes the first bucket. The owner\u0027s death empties the pool.",
+    "loggedChangeText": "Each modifyExecution delta writes a RESOURCE_CHANGED line of resource type loggedResourceType. Its amount is the pool after the delta, and its change is the pool\u0027s change. A hit\u0027s part, a heal\u0027s removal, a tick and the death write no such line."
+  },
+  "respawn": {
+    "cooldownEffect": "GE_Shared_RespawnCooldown",
+    "cooldownDuration": 30,
+    "cooldownDurationRow": "Shared.RespawnCooldown.Duration",
+    "cooldownTag": "Cooldown.Respawn",
+    "displayText": "A dead player revives on that player\u0027s own respawn request. The server accepts the request while the character is dead, no boss fight is in progress and the character has no cooldown tag. A respawn before the match\u0027s end applies the cooldown effect to the character. A team wipe is every player character dead: the game mode counts it, the dungeon reset follows, and each player then revives on a request of their own."
+  },
   "leagueKinds": [
     {
       "name": "Unknown",
@@ -4361,6 +4430,1910 @@
         ]
       }
     }
+  },
+  "effectCalculationPresets": {
+    "HeroPhysicalAutoAttack": {
+      "flags": {
+        "CanMiss": true,
+        "CanBeDodged": true,
+        "CanBeParried": true,
+        "CanBeBlocked": true,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroPhysicalDirect": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": true,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroPhysicalDirect_NoBlock": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroPhysicalArea": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": true,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": true,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroPhysicalOT": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroMagicalDirect": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroMagicalArea": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": true,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": true,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroMagicalArea_NoCrit": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": true,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": true,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroMagicalOT": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroMagicalOT_NoCrit": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "HeroPhysicalAutoAttack_NoCrit": {
+      "flags": {
+        "CanMiss": true,
+        "CanBeDodged": true,
+        "CanBeParried": true,
+        "CanBeBlocked": true,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyPhysicalAutoAttack": {
+      "flags": {
+        "CanMiss": true,
+        "CanBeDodged": true,
+        "CanBeParried": true,
+        "CanBeBlocked": true,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyPhysicalDirect": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": true,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyPhysicalArea": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": true,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": true,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyPhysicalOT": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyMagicalFiller": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyMagicalDirect": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyMagicalArea": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": true,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": true,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "EnemyMagicalOT": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": true,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0.2
+    },
+    "FlatTrue": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": false,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "FlatPhysicalTargetScaling": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": true,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": true,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": true,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "FlatMagicalTargetScaling": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": true,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": true,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "FlatDamageHealingScaling": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": true,
+        "ApplySourceDamageHealingBalancingAura": true,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": true,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": false,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "FiremageDetonate": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": false,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "Empty": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": false,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": false,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "GundeRend": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": false,
+        "CanGrievousCrit": false,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": false,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    },
+    "AeonaStaggerHeal": {
+      "flags": {
+        "CanMiss": false,
+        "CanBeDodged": false,
+        "CanBeParried": false,
+        "CanBeBlocked": false,
+        "CanCrit": true,
+        "CanGrievousCrit": true,
+        "ApplySourceDamageHealingMultipliers": false,
+        "ApplySourceDamageHealingBalancingAura": false,
+        "ApplySourceDifficultyMultipliers": false,
+        "ApplySourceExpertiseMultiplier": false,
+        "ApplyTargetArmor": false,
+        "ApplyTargetAvoidance": false,
+        "ApplyTargetIncomingDamageHealingMultipliers": true,
+        "ApplyTargetPhysicalDamageReduction": false,
+        "ApplyTargetMagicDamageReduction": false,
+        "ApplyTargetPhysicalIncomingDamageMultiplier": false,
+        "ApplyTargetMagicalIncomingDamageMultiplier": false,
+        "ApplyTargetAoeIncomingDamageMultiplier": false,
+        "ApplyAscensionScaling": true
+      },
+      "defaultSpread": 0
+    }
+  },
+  "relevantAttributesToCapture": {
+    "CRAgilityDamageCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "SourceDamageReflect",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "TargetDamageReflect",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DodgeChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "ParryChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionFlat",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DamageMitigationScale",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Avoidance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "AoeIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingDamageAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Armor",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Agility",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRAgilityHealCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingHealMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "IncomingHealSign",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "HealScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingHealAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Health",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MaxHealth",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Agility",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRDamageCalculationBase": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "SourceDamageReflect",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "TargetDamageReflect",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DodgeChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "ParryChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionFlat",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DamageMitigationScale",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Avoidance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "AoeIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingDamageAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Armor",
+        "attributeSource": "Target",
+        "snapshot": false
+      }
+    ],
+    "CRDamageReflectDamageCalculation": [
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRHealCalculationBase": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingHealMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "IncomingHealSign",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "HealScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingHealAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Health",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MaxHealth",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRIntellectDamageCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "SourceDamageReflect",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "TargetDamageReflect",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DodgeChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "ParryChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionFlat",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DamageMitigationScale",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Avoidance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "AoeIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingDamageAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Armor",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Intellect",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRIntellectHealCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingHealMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "IncomingHealSign",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "HealScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingHealAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Health",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MaxHealth",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Intellect",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRLifeStealHealCalculation": [
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRManaGainCalculation": [],
+    "CRPrimaryAttributeDamageCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "SourceDamageReflect",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "TargetDamageReflect",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DodgeChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "ParryChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionFlat",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DamageMitigationScale",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Avoidance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "AoeIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingDamageAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Armor",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PrimaryAttribute",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRPrimaryAttributeHealCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingHealMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "IncomingHealSign",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "HealScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingHealAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Health",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MaxHealth",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "PrimaryAttribute",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRReflectHealCalculation": [
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRStrengthDamageCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "SourceDamageReflect",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "TargetDamageReflect",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DodgeChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "ParryChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionFlat",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DamageMitigationScale",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Avoidance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "AoeIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingDamageAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Armor",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Strength",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRStrengthHealCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingHealMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "IncomingHealSign",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "HealScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingHealAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Health",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MaxHealth",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Strength",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ],
+    "CRUserDefinedDamageCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "SourceDamageReflect",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "TargetDamageReflect",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DodgeChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "ParryChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockChance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionFlat",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "BlockDamageReductionMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DamageThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "DamageMitigationScale",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Avoidance",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicDamageReduction",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "PhysicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MagicalIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "AoeIncomingDamageMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingDamageAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Armor",
+        "attributeSource": "Target",
+        "snapshot": false
+      }
+    ],
+    "CRUserDefinedHealCalculation": [
+      {
+        "attribute": "CritChance",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "CritMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "HealThreatMultiplier",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "IncomingHealMultiplier",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "IncomingHealSign",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "HealScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "LifeSteal",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Expertise",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "BalancingHealAura",
+        "attributeSource": "Source",
+        "snapshot": true
+      },
+      {
+        "attribute": "Health",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "MaxHealth",
+        "attributeSource": "Target",
+        "snapshot": false
+      },
+      {
+        "attribute": "DifficultyDamageScale",
+        "attributeSource": "Source",
+        "snapshot": true
+      }
+    ]
+  },
+  "threat": {
+    "threatRelevancyPercentage": 0.1,
+    "threatSurpassPercentageMelee": 0.1,
+    "threatSurpassPercentageRange": 0.3,
+    "threatSurpassEnabledForTanks": false,
+    "aggroMeleeRange": 700,
+    "initiationThreatMultiplier": 3,
+    "forcedTargetExtraThreatBuffer": 1,
+    "threatDecayTickTime": 0.5,
+    "threatDecayMultiplierPerTick": 0.97,
+    "healThreatRange": 2000,
+    "secondaryThreatMaxDistance": 5000,
+    "nonTankThreatGenerationScaler": 0.5
+  },
+  "aiGlobals": {
+    "defaultCCCooldown": 9,
+    "ccAbilityPadding": 2,
+    "interruptAbilityPadding": 2,
+    "defaultAILockoutDurationForCCInterrupts": 4
+  },
+  "partyScaling": {
+    "healthScale4p": 1.4,
+    "healthScale5p": 1.8,
+    "holyTrinityNerf": {
+      "HolyTrinityNerf.EnemyHealthModifier.Level0.Multiplier": 1.2,
+      "HolyTrinityNerf.EnemyHealthModifier.Level1.Multiplier": 1,
+      "HolyTrinityNerf.EnemyHealthModifier.Level2.Multiplier": 0.9,
+      "HolyTrinityNerf.EnemyHealthModifier.Level3.Multiplier": 0.75,
+      "HolyTrinityNerf.EnemyHealthModifier.Level4.Multiplier": 0.65,
+      "HolyTrinityNerf.PlayerDamageModifier.Level0.Multiplier": 0.85,
+      "HolyTrinityNerf.PlayerDamageModifier.Level1.Multiplier": 1,
+      "HolyTrinityNerf.PlayerDamageModifier.Level2.Multiplier": 1.15,
+      "HolyTrinityNerf.PlayerDamageModifier.Level3.Multiplier": 1.35,
+      "HolyTrinityNerf.PlayerDamageModifier.Level4.Multiplier": 1.65,
+      "HolyTrinityNerf.PlayerHealingTakenModifier.Level0.Multiplier": 1.2,
+      "HolyTrinityNerf.PlayerHealingTakenModifier.Level1.Multiplier": 1,
+      "HolyTrinityNerf.PlayerHealingTakenModifier.Level2.Multiplier": 0.85,
+      "HolyTrinityNerf.PlayerHealingTakenModifier.Level3.Multiplier": 0.7,
+      "HolyTrinityNerf.PlayerHealingTakenModifier.Level4.Multiplier": 0.55,
+      "HolyTrinityNerf.EnemyPrimaryStatModifier.Level0.Multiplier": 1.25,
+      "HolyTrinityNerf.EnemyPrimaryStatModifier.Level1.Multiplier": 1.1,
+      "HolyTrinityNerf.EnemyPrimaryStatModifier.Level2.Multiplier": 1,
+      "HolyTrinityNerf.EnemyPrimaryStatModifier.Level3.Multiplier": 0.85,
+      "HolyTrinityNerf.EnemyPrimaryStatModifier.Level4.Multiplier": 0.65,
+      "HolyTrinityNerf.NoDpsBonus.EnemyDamageTakenAmpRelativeToHealthPercent.Level0": 0,
+      "HolyTrinityNerf.NoDpsBonus.EnemyDamageTakenAmpRelativeToHealthPercent.Level1": 0,
+      "HolyTrinityNerf.NoDpsBonus.EnemyDamageTakenAmpRelativeToHealthPercent.Level2": 0,
+      "HolyTrinityNerf.NoDpsBonus.EnemyDamageTakenAmpRelativeToHealthPercent.Level3": 0.4,
+      "HolyTrinityNerf.NoDpsBonus.EnemyDamageTakenAmpRelativeToHealthPercent.Level4": 1,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingPhysicalDamageMultiplier.MultAtMinDungeonDifficulty": 0.8,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingPhysicalDamageMultiplier.MultAtMaxDungeonDifficulty": 0.5,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingPhysicalDamageMultiplier.MinDungeonDifficulty": 1,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingPhysicalDamageMultiplier.MaxDungeonDifficulty": 19,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingMagicDamagenMultiplier.MultAtMinDungeonDifficulty": 0.9,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingMagicDamagenMultiplier.MultAtMaxDungeonDifficulty": 0.75,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingMagicDamagenMultiplier.MinDungeonDifficulty": 1,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingMagicDamagenMultiplier.MaxDungeonDifficulty": 19,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingAreaOfEffectDamagenMultiplier.MultAtMinDungeonDifficulty": 1,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingAreaOfEffectDamagenMultiplier.MultAtMaxDungeonDifficulty": 1.7,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingAreaOfEffectDamagenMultiplier.MinDungeonDifficulty": 1,
+      "HolyTrinityNerf.NoTankBonus.PlayerIncomingAreaOfEffectDamagenMultiplier.MaxDungeonDifficulty": 19
+    }
+  },
+  "dungeonModifiers": {
+    "Challenge.EnemyBoost.HealthScaler": 1.1,
+    "Challenge.EnemyBoost.DamageScaler": 1.1,
+    "Ultimatum.BossBoost.HealthScaler": 1.1,
+    "Ultimatum.BossBoost.DamageScaler": 1.05,
+    "EmpoweredMinions.EnemyBuff.OutgoingDamageScale": 1.5,
+    "StormShield.BaseDamage": 1728,
+    "MeteorRain.Meteor.FlatDamage": 650,
+    "AnomalousOrbs.Orb.Detonate.Damage": 2000,
+    "AbilityUnlock.Level": 19,
+    "AbilityUnlock.Pinnacle.Hard": 35,
+    "AbilityUnlock.Pinnacle.Ultimate": 41
   },
   "items": {
     "maxItemLevel": 420,

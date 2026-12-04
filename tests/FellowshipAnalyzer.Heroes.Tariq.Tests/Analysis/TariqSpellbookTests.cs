@@ -40,7 +40,21 @@ public sealed class TariqSpellbookTests
         TariqSpells.SkullCrusher.GlobalCooldownScalesWithHaste.ShouldBe(true);
         TariqSpells.CullingStrike.GlobalCooldown.ShouldBeNull();
         TariqSpells.WildSwing.GlobalCooldown.ShouldBe(1.5);
-        TariqSpells.WildSwing.Cooldown.ShouldBe(1.5);
+        TariqSpells.WildSwing.Cooldown.ShouldBeNull();
+    }
+
+    [Fact]
+    public void SkullCrusherAndHammerStorm_HaveNoCooldownOfTheirOwn()
+    {
+        foreach (var spell in new[] { TariqSpells.SkullCrusher, TariqSpells.HammerStorm })
+        {
+            spell.Cooldown.ShouldBeNull(spell.Name);
+            spell.GlobalCooldown.ShouldNotBeNull(spell.Name);
+            spell.GlobalCooldownScalesWithHaste.ShouldBe(true, spell.Name);
+        }
+
+        TariqSpells.SkullCrusher.GlobalCooldown.GetValueOrDefault()
+            .ShouldBeLessThan(TariqSpells.HammerStorm.GlobalCooldown.GetValueOrDefault());
     }
 
     /// <summary>

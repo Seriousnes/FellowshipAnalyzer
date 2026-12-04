@@ -1,0 +1,134 @@
+@using System.Globalization
+
+<div class="downtime-timeline">
+    <div class="downtime-timeline-toolbar">
+        <ButtonGroup Options="ZoomOptions" @bind-Value="Zoomed" Size="ButtonGroupSize.Sm" />
+    </div>
+    <div class="downtime-timeline-viewport">
+        <div class="downtime-timeline-canvas" style="@CanvasStyle">
+            <div class="downtime-timeline-track downtime-timeline-uptime">
+                @foreach (var segment in Analyzer.ActiveSegments)
+                {
+                    <div class="downtime-timeline-active"
+                         style="@Place(segment.Start, segment.End)"
+                         title="@($"Active, {Clock(segment.Start)} to {Clock(segment.End)}")"></div>
+                }
+                @foreach (var gap in Analyzer.Gaps)
+                {
+                    <div class="downtime-timeline-gap"
+                         style="@Place(gap.Start, gap.End)"
+                         title="@($"Gap of {TimeFormat.Seconds(gap.DurationMs, 1)}, {Clock(gap.Start)} to {Clock(gap.End)}")"></div>
+                }
+            </div>
+            @if (ShowHealing)
+            {
+                <div class="downtime-timeline-track downtime-timeline-healing">
+                    @foreach (var segment in Analyzer.HealingSegments)
+                    {
+                        <div class="downtime-timeline-heal heal-filled"
+                             style="@Place(segment.Start, segment.End)"
+                             title="@($"Healing, {Clock(segment.Start)} to {Clock(segment.End)}")"></div>
+                    }
+                </div>
+            }
+            <div class="downtime-timeline-track downtime-timeline-casts">
+                @foreach (var activity in Analyzer.Activities)
+                {
+                    @if (activity.GlobalCooldownEnd > activity.Start)
+                    {
+                        <div class="downtime-timeline-gcd"
+                             style="@Place(activity.Start, activity.GlobalCooldownEnd)"
+                             title="@ActivityLabel(activity)"></div>
+                    }
+                    @if (activity.Finish > activity.Start)
+                    {
+                        <div class="downtime-timeline-casting cast-filled"
+                             style="@Place(activity.Start, activity.Finish)"
+                             title="@ActivityLabel(activity)"></div>
+                    }
+                }
+                @foreach (var activity in Analyzer.Activities)
+                {
+                    <div class="downtime-timeline-icon" style="@PlaceAt(activity.Start)" title="@ActivityLabel(activity)">
+                        <SpellIcon Spell="activity.Ability" Size="SpellIconSize.Small" NoTooltip="true" />
+                    </div>
+                }
+            </div>
+            <div class="downtime-timeline-axis">
+                @foreach (var tick in Ticks())
+                {
+                    <span class="downtime-timeline-tick" style="@PlaceAt(tick)">@TimeFormat.Timestamp(tick - DungeonStartTime)</span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The pull's downtime analyzer.</summary>
+    [Parameter, EditorRequired] public DowntimeAnalyzer Analyzer { get; set; } = null!;
+
+    /// <summary>The bar of time on abilities that heal or shield is drawn when true.</summary>
+    [Parameter] public bool ShowHealing { get; set; }
+
+    /// <summary>The dungeon's start timestamp. Every clock label is an offset from it.</summary>
+    [Parameter] public int DungeonStartTime { get; set; }
+
+    private const int ZoomedPixelsPerSecond = 20;
+
+    private static readonly List<ButtonGroupOption<bool>> ZoomOptions =
+    [
+        new(false, "Fit"),
+        new(true, "Zoom"),
+    ];
+
+    private bool Zoomed { get; set; }
+
+    private int WindowStart => Analyzer.Pull.StartTime;
+
+    private int WindowMs => Math.Max(1, Analyzer.Pull.EndTime - Analyzer.Pull.StartTime);
+
+    private string CanvasStyle
+    {
+        get
+        {
+            var seconds = (WindowMs / 1000d).ToString("F3", CultureInfo.InvariantCulture);
+            var width = Zoomed
+                ? $"{(WindowMs / 1000d * ZoomedPixelsPerSecond).ToString("F0", CultureInfo.InvariantCulture)}px"
+                : "100%";
+            return $"width: {width}; --downtime-timeline-seconds: {seconds};";
+        }
+    }
+
+    private string Place(int start, int end) =>
+        $"left: {Percent(start - WindowStart)}; width: {Percent(end - start)};";
+
+    private string PlaceAt(int timestamp) => $"left: {Percent(timestamp - WindowStart)};";
+
+    private string Percent(int milliseconds) =>
+        (Math.Clamp(milliseconds / (double)WindowMs, 0, 1) * 100).ToString("F3", CultureInfo.InvariantCulture) + "%";
+
+    private string Clock(int timestamp) => TimeFormat.Timestamp(timestamp - DungeonStartTime, 1);
+
+    private string ActivityLabel(CastActivity activity) => activity.Kind switch
+    {
+        CastActivityKind.Cast => $"{activity.Ability.Name} cast, {Clock(activity.Start)} to {Clock(activity.Finish)}",
+        CastActivityKind.Channel => $"{activity.Ability.Name} channel, {Clock(activity.Start)} to {Clock(activity.Finish)}",
+        _ => $"{activity.Ability.Name}, {Clock(activity.Start)}",
+    };
+
+    private IEnumerable<int> Ticks()
+    {
+        var interval = Zoomed ? 5_000 : WindowMs switch
+        {
+            <= 60_000 => 10_000,
+            <= 180_000 => 30_000,
+            _ => 60_000,
+        };
+        var margin = interval / 4;
+        var offset = WindowStart + margin - DungeonStartTime;
+        var first = (offset + interval - 1) / interval * interval + DungeonStartTime;
+        for (var tick = first; tick < Analyzer.Pull.EndTime - margin; tick += interval)
+            yield return tick;
+    }
+}

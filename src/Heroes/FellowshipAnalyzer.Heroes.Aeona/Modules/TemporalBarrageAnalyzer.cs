@@ -1,8 +1,8 @@
 using FellowshipAnalyzer.Core.Analysis;
 using FellowshipAnalyzer.Core.Common.Spells.Aeona;
 using FellowshipAnalyzer.Core.Events;
+using FellowshipAnalyzer.Core.Game;
 using FellowshipAnalyzer.Core.UI;
-using FellowshipAnalyzer.Heroes.Aeona.Normalizers;
 
 using AeonaTalents = FellowshipAnalyzer.Core.Common.Spells.AeonaTalents;
 
@@ -239,10 +239,18 @@ public sealed partial class TemporalBarrageAnalyzer : Analyzer
         if (_current is not { } channel) return;
 
         channel.AddHeal(e.Amount, e.Overheal ?? 0, e.TargetId, e.Timestamp);
-        if (e.RelatedEvent<ResourceChangeEvent>(AeonaEventLinkNormalizer.BarrageStagger) is { PreviousResourceAmount: { } staggerBefore })
-            channel.AddStaggerBeforeBolt(e.TargetId, e.Timestamp, staggerBefore);
-
         RecordBolt(channel, e.Timestamp);
+    }
+
+    [On<ResourceChangeEvent>]
+    private void OnStaggerChange(ResourceChangeEvent e)
+    {
+        if (_current is not { } channel) return;
+        if (e is not { ResourceChangeType: ResourceTypes.Stagger, PreviousResourceAmount: { } previous }) return;
+        if (e.Trigger is not HealEvent heal || heal.TargetId != e.SourceId) return;
+        if (heal.Ability.FSLID != Spells.TemporalBarrage.FSLID || !Owner.ByPlayer(heal)) return;
+
+        channel.AddStaggerBeforeBolt(heal.TargetId, heal.Timestamp, previous);
     }
 
     private IEnumerable<BarrageChannel> AimedAt(BarrageTarget target) =>

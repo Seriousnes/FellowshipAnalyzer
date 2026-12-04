@@ -1,4 +1,3 @@
-using FellowshipAnalyzer.Core.Analysis.Normalizers;
 using FellowshipAnalyzer.Core.Common.Spells;
 using FellowshipAnalyzer.Core.UI;
 
@@ -156,20 +155,22 @@ public sealed record SpellbookAbility
     public int? TimelineCastableBuff { get; init; }
 
     /// <summary>
-    /// When true, casting this ability does not interrupt or cancel another in-progress
-    /// cast (e.g. Ice Blitz, which can be used mid-cast without cancelling it).
-    /// Used by <see cref="CastLinkNormalizer"/> to avoid false-positive cancelled cast detection.
-    /// </summary>
-    public bool CastableWhileCasting { get; init; }
-
-    /// <summary>
     /// The buff this ability grants itself whose removal from the player starts the recharge. Set it for
     /// an ability whose cooldown does not count down while it is active (Aeona's Fleeting Hour). The cast
     /// consumes a charge and leaves the ability unavailable with nothing recharging; the recharge begins
     /// when the buff leaves the player, at the cooldown rate current at that moment. Null starts the
-    /// recharge on the cast, which is how every other ability behaves.
+    /// recharge on the cast, unless <see cref="CooldownStartsOnDispel"/> is set.
     /// </summary>
     public Spell? CooldownStartsWhenBuffEnds { get; init; }
+
+    /// <summary>
+    /// Whether the cooldown starts only for a cast followed by a
+    /// <see cref="FellowshipAnalyzer.Core.Events.DispelEvent"/> from the player for this ability within
+    /// <see cref="SpellUsable.DispelWindowMs"/>. The recharge of such a cast runs from the cast. A cast with no
+    /// such <see cref="FellowshipAnalyzer.Core.Events.DispelEvent"/> leaves the ability available. The cast
+    /// has its cost and its global cooldown either way.
+    /// </summary>
+    public bool CooldownStartsOnDispel { get; init; }
 
     /// <summary>
     /// Whether each charge recharges on its own timer from the cast that spent it. False recharges the

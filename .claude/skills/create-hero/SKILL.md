@@ -139,7 +139,11 @@ The source generator emits the factory that constructs this module per analysis 
 <{Name}Guide />
 
 <{Tracker}Guide />
+
+<DowntimeGuide />
 ```
+
+`<DowntimeGuide />` is Core's shared Downtime section. It is the last element of every root guide, outside every `Section`.
 
 The root guide composes and orders; it never checks an analyzer surface. Each feature guide inherits `GuideComponent<{Hero}CombatLogParser>` and decides for itself through its `IsActive()` override: a non-empty surface stream for a pull analyzer, a null check for a dungeon-lifetime module. `RimeGuide.razor` is the reference for both shapes. The root guide renders only analysis-driven guide components; no static rotation, overview, or how-to-play prose belongs in it. Add feature guides with the `create-guide` skill.
 

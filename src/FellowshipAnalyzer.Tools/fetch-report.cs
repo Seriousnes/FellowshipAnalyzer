@@ -60,9 +60,9 @@ const string masterDataQuery = """
     """;
 
 const string eventsQuery = """
-    query($code: String!, $fightIDs: [Int], $sourceID: Int!, $startTime: Float!) {
+    query($code: String!, $fightIDs: [Int], $sourceID: Int!, $startTime: Float!, $endTime: Float!) {
       reportData { report(code: $code) {
-        events(fightIDs: $fightIDs, sourceID: $sourceID, startTime: $startTime, includeResources: true, limit: 10000) {
+        events(fightIDs: $fightIDs, sourceID: $sourceID, startTime: $startTime, endTime: $endTime, includeResources: true, limit: 10000) {
           data
           nextPageTimestamp
         }
@@ -87,8 +87,11 @@ var dungeonName = (string?)dungeon["name"] ?? "(unnamed)";
 var pulls = dungeon["dungeonPulls"]?.AsArray();
 Console.WriteLine($"  Dungeon {dungeonId} \"{dungeonName}\": {pulls?.Count ?? 0} dungeon pulls, encounterID={dungeon["encounterID"]}, kill={dungeon["kill"]}.");
 
+var dungeonEndTime = (double?)dungeon["endTime"]
+    ?? throw new InvalidOperationException($"Dungeon {dungeonId} has no endTime.");
 var events = new JsonArray();
 double startTime = 0;
+double endTime = 0;
 var page = 0;
 while (true)
 {
@@ -100,6 +103,7 @@ while (true)
         ["fightIDs"] = new JsonArray(dungeonId),
         ["sourceID"] = sourceId,
         ["startTime"] = startTime,
+        ["endTime"] = endTime,
     };
     var eventsDoc = await PostGraphQlAsync(httpClient, graphQlEndpoint, token, eventsQuery, variables);
     var paginator = eventsDoc["data"]?["reportData"]?["report"]?["events"];
@@ -116,9 +120,10 @@ while (true)
     }
     var next = (double?)paginator?["nextPageTimestamp"];
     Console.WriteLine($" {added} events (total {events.Count}).");
-    if (next is null or 0)
+    if (next is null)
         break;
     startTime = next.Value;
+    endTime = dungeonEndTime;
 }
 
 var output = new JsonObject

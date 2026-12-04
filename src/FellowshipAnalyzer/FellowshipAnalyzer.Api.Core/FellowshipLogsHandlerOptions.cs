@@ -8,6 +8,7 @@ public sealed class FellowshipLogsCacheOptions
     public TimeSpan RecentReportMetadataCacheDuration { get; set; } = TimeSpan.FromMinutes(10);
     public TimeSpan StableReportMetadataCacheDuration { get; set; } = TimeSpan.FromDays(30);
     public TimeSpan CompletedEventsCacheDuration { get; set; } = TimeSpan.FromDays(30);
+    public TimeSpan SeasonsCacheDuration { get; set; } = TimeSpan.FromHours(1);
 }
 
 public sealed class FellowshipLogsRateLimitOptions

@@ -1,0 +1,103 @@
+@use 'tokens' as t;
+@use 'mixins' as mx;
+
+.downtime-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.downtime-timeline-toolbar {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.downtime-timeline-viewport {
+    @include mx.inset-surface(var(--fa-radius-xs));
+
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 0 0;
+}
+
+.downtime-timeline-canvas {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 100%;
+}
+
+.downtime-timeline-track {
+    position: relative;
+    width: 100%;
+}
+
+.downtime-timeline-uptime {
+    height: 16px;
+}
+
+.downtime-timeline-healing {
+    height: 8px;
+}
+
+.downtime-timeline-casts {
+    height: 22px;
+}
+
+.downtime-timeline-active,
+.downtime-timeline-gap,
+.downtime-timeline-heal,
+.downtime-timeline-gcd,
+.downtime-timeline-casting {
+    position: absolute;
+    top: 0;
+    height: 100%;
+}
+
+.downtime-timeline-active {
+    background: t.tint(var(--fa-ev-cast), t.$fa-tint-medium);
+}
+
+.downtime-timeline-gap {
+    background: var(--fa-rust);
+}
+
+.downtime-timeline-gcd {
+    background: t.tint(var(--fa-ev-system), t.$fa-tint-strong);
+}
+
+.downtime-timeline-casting {
+    top: 25%;
+    height: 50%;
+}
+
+.downtime-timeline-icon {
+    position: absolute;
+    top: 2px;
+    width: clamp(0px, calc((100cqw / var(--downtime-timeline-seconds) - 17px) * 100), 18px);
+    height: 18px;
+    overflow: hidden;
+    line-height: 0;
+
+    ::deep .spell-icon {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+.downtime-timeline-axis {
+    position: relative;
+    height: 18px;
+    border-top: var(--fa-border-width) solid var(--fa-border);
+}
+
+.downtime-timeline-tick {
+    position: absolute;
+    top: 2px;
+    transform: translateX(-50%);
+    font-size: var(--fa-fs-label);
+    color: var(--fa-text-dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}

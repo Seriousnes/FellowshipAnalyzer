@@ -14,7 +14,11 @@ namespace FellowshipAnalyzer.Core.Analysis;
 /// Each ability has one <see cref="CooldownState"/> for the whole dungeon, keyed by its primary spell id, so a
 /// cast under an additional spell id spends a charge of the primary spell's state. The log's casts are the
 /// authority: a cast logged while the state has no charge returns the charge recharging at the cast and adds
-/// a <see cref="CooldownDrift"/> to <see cref="Drifts"/>.
+/// a <see cref="CooldownDrift"/> to <see cref="Drifts"/>. A cast starts its ability's cooldown, except for an
+/// ability declaring <see cref="SpellbookAbility.CooldownStartsOnDispel"/>: its cooldown starts on the first
+/// <see cref="DispelEvent"/> from the player for that ability within <see cref="DispelWindowMs"/> of the cast,
+/// and its recharge runs from the cast. A cast of that ability with no such <see cref="DispelEvent"/> spends no
+/// charge.
 /// </remarks>
 public partial class SpellUsable(
     Lazy<Abilities> abilities,
@@ -22,9 +26,23 @@ public partial class SpellUsable(
     Lazy<Haste> haste,
     Lazy<StatTracker> statTracker) : Analyzer
 {
-    private const int CooldownLagMargin = 150;
+    /// <summary>
+    /// Milliseconds a cast with no charge available may come before the tracked recharge ends without a
+    /// debug annotation. A cast later than this margin before the recharge ends is annotated as used with no
+    /// charges available.
+    /// </summary>
+    public const int CooldownLagMargin = 150;
+
+    /// <summary>
+    /// Milliseconds after a cast of an ability declaring <see cref="SpellbookAbility.CooldownStartsOnDispel"/>
+    /// within which a <see cref="DispelEvent"/> from the player for that ability belongs to the cast. A
+    /// <see cref="DispelEvent"/> at exactly this many milliseconds after the cast belongs to it.
+    /// </summary>
+    public const int DispelWindowMs = 50;
+
     private const double RechargeTolerance = 1e-6;
 
+    private readonly Dictionary<int, int> _dispelCasts = [];
     private readonly Dictionary<int, CooldownState> _cooldowns = [];
     private readonly Dictionary<int, UpdateSpellUsableEvent> _pending = [];
     private readonly Dictionary<int, List<ChargeTimer>> _timers = [];
@@ -187,12 +205,17 @@ public partial class SpellUsable(
     /// ability declaring <see cref="SpellbookAbility.CooldownStartsWhenBuffEnds"/> consumes its charge and
     /// holds, with nothing recharging until that buff leaves the player. An ability declaring
     /// <see cref="SpellbookAbility.IndependentCharges"/> starts a timer of its own for the charge this cast
-    /// spent, alongside any timer already running.
+    /// spent, alongside any timer already running. The call starts the cooldown whatever
+    /// <see cref="SpellbookAbility.CooldownStartsOnDispel"/> states.
     /// </summary>
     public virtual void BeginCooldown(int spellId, int? timestamp = null)
     {
         var ts = timestamp ?? Owner.CurrentTimestamp;
-        var key = KeyOf(spellId);
+        StartCooldown(KeyOf(spellId), ts, ts);
+    }
+
+    private void StartCooldown(int key, int ts, int startedAt)
+    {
         var baseMs = _abilities.GetExpectedCooldown(key) * 1000;
         if (baseMs <= 0)
             return;
@@ -200,7 +223,7 @@ public partial class SpellUsable(
         var ability = _abilities.GetAbility(key);
         if (ability?.IndependentCharges == true)
         {
-            BeginIndependentCooldown(key, ability, baseMs, ts);
+            BeginIndependentCooldown(key, ability, baseMs, ts, startedAt);
             return;
         }
 
@@ -220,7 +243,7 @@ public partial class SpellUsable(
         }
 
         var wasFull = state.Charges == state.MaxCharges;
-        state.Spend(ts, StartLength(ability, baseMs), EffectiveRate(key), hold: ability?.CooldownStartsWhenBuffEnds is not null);
+        state.Spend(ts, StartLength(ability, baseMs), EffectiveRate(key), hold: ability?.CooldownStartsWhenBuffEnds is not null, startedAt: startedAt);
         FabricateUpdate(
             wasFull ? UpdateSpellUsableType.BeginCooldown : UpdateSpellUsableType.UseCharge,
             key,
@@ -313,8 +336,26 @@ public partial class SpellUsable(
     {
         _casts.Add(new TrackedAbilityCast(e.Timestamp, e.Ability.Id, e.TargetId));
         RecordCooldownDebugInfo(e);
+        if (StartsOnDispel(e.Ability.Id))
+        {
+            _dispelCasts[KeyOf(e.Ability.Id)] = e.Timestamp;
+            return;
+        }
+
         BeginCooldown(e.Ability.Id, e.Timestamp);
     }
+
+    [On<DispelEvent>(By = Actor.Player)]
+    private void OnDispel(DispelEvent e)
+    {
+        var key = KeyOf(e.Ability.Id);
+        if (!_dispelCasts.Remove(key, out var castAt) || e.Timestamp - castAt > DispelWindowMs)
+            return;
+
+        StartCooldown(key, e.Timestamp, castAt);
+    }
+
+    private bool StartsOnDispel(int spellId) => _abilities.GetAbility(spellId)?.CooldownStartsOnDispel == true;
 
     private void RecordCooldownDebugInfo(CastEvent e)
     {
@@ -356,8 +397,13 @@ public partial class SpellUsable(
         !state.Held && state.NextChargeAt is { } next ? Math.Max(0, next - ts) : RechargeDuration(key);
 
     [On<FilterCooldownInfoEvent>(By = Actor.Player)]
-    private void OnFilterCooldown(FilterCooldownInfoEvent e) =>
+    private void OnFilterCooldown(FilterCooldownInfoEvent e)
+    {
+        if (StartsOnDispel(e.Ability.Id))
+            return;
+
         BeginCooldown(e.Ability.Id, e.Timestamp);
+    }
 
     [On<RemoveBuffEvent>(To = Actor.Player)]
     private void OnDeferredCooldownBuffRemoved(RemoveBuffEvent e)
@@ -741,7 +787,7 @@ public partial class SpellUsable(
         }
     }
 
-    private void BeginIndependentCooldown(int key, SpellbookAbility ability, double baseMs, int ts)
+    private void BeginIndependentCooldown(int key, SpellbookAbility ability, double baseMs, int ts, int startedAt)
     {
         if (!_timers.TryGetValue(key, out var timers))
             _timers[key] = timers = [];
@@ -754,7 +800,7 @@ public partial class SpellUsable(
         }
 
         var state = new CooldownState(1);
-        state.Spend(ts, StartLength(ability, baseMs), EffectiveRate(key));
+        state.Spend(ts, StartLength(ability, baseMs), EffectiveRate(key), startedAt: startedAt);
         var pending = NewPendingUpdate(key);
         pending.Timestamp = state.NextChargeAt ?? ts;
         Owner.EventEmitter.Schedule(pending);

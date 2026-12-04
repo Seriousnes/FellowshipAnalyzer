@@ -26,8 +26,17 @@
     {
         <section class="status-panel error">@_error</section>
     }
+    else if (_report is not null && _dungeons.Count == 0)
+    {
+        <SeasonNotice Current="@_report.CurrentSeason" />
+    }
     else if (_report is not null)
     {
+        var unlisted = _report.Dungeons.Count - _dungeons.Count;
+        @if (unlisted > 0)
+        {
+            <section class="status-panel season-note">@UnlistedDungeonsNote(unlisted, _report.CurrentSeason)</section>
+        }
         <section class="dungeons-section">
             <ButtonGroup TValue="bool" Options="_viewOptions" @bind-Value="ByPlayer" />
 
@@ -125,7 +134,7 @@
                     {
                         var hasHero = Hero.TryParse(player.SubType, out var playerHero);
                         var accent = hasHero ? playerHero.Color : HeroRoleStyles.GetAccentColorVar(GetRole(player.SubType));
-                        var playerDungeons = _report.Dungeons.Where(f => f.FriendlyPlayers?.Contains(player.Id) == true).ToList();
+                        var playerDungeons = _dungeons.Where(f => f.FriendlyPlayers?.Contains(player.Id) == true).ToList();
                         <AccordionItem Id="@($"player-{player.Id}")" BorderAccentColorVar="@accent">
                             <Header>
                                 @if (hasHero)
@@ -174,6 +183,7 @@
     [Parameter] public int? DungeonId { get; set; }
 
     private CoreReportInfo? _report;
+    private List<ReportDungeon> _dungeons = [];
     private bool _isLoading = true;
     private string? _error;
     private int? _expandedDungeonId;
@@ -205,6 +215,7 @@
         if (!NavState.TryGet(ReportCode, out _report) || _report is null)
             return;
 
+        ListCurrentSeasonDungeons();
         SetInitialExpandedDungeon();
         _isLoading = false;
     }
@@ -217,6 +228,7 @@
         {
             _report = (await FellowshipLogs.GetAnalysisPreloadAsync(ReportCode)).ReportInfo;
             NavState.Set(ReportCode, _report);
+            ListCurrentSeasonDungeons();
             SetInitialExpandedDungeon();
         }
         catch (Exception exception)
@@ -232,7 +244,7 @@
     private Dictionary<string, List<ReportDungeon>> GetDungeonGroups()
     {
         var groups = new Dictionary<string, List<ReportDungeon>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var dungeon in _report!.Dungeons)
+        foreach (var dungeon in _dungeons)
         {
             if (!groups.TryGetValue(dungeon.Name, out var list))
             {
@@ -249,6 +261,7 @@
         if (_report is null) return [];
         return _report.Actors
             .Where(a => string.Equals(a.Type, "Player", StringComparison.OrdinalIgnoreCase))
+            .Where(a => _dungeons.Any(f => f.FriendlyPlayers?.Contains(a.Id) == true))
             .OrderBy(a => GetRole(a.SubType))
             .ThenBy(a => a.Name);
     }
@@ -274,9 +287,26 @@
         if (_report is null || DungeonId is not { } dungeonId)
             return;
 
-        if (_report.Dungeons.Any(f => f.Id == dungeonId))
+        if (_dungeons.Any(f => f.Id == dungeonId))
             _expandedDungeonId = dungeonId;
     }
+
+    private void ListCurrentSeasonDungeons()
+    {
+        try
+        {
+            _dungeons = _report!.CurrentSeasonDungeons();
+        }
+        catch (InvalidOperationException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private static string UnlistedDungeonsNote(int unlisted, Season current) =>
+        unlisted == 1
+            ? $"1 dungeon is not from {current.Name} and is not listed. Fellowship Analyzer analyzes dungeons from {current.Name} only."
+            : $"{unlisted} dungeons are not from {current.Name} and are not listed. Fellowship Analyzer analyzes dungeons from {current.Name} only.";
 
     private static string FirstLetter(string value) =>
         value.Length > 0 ? value[0].ToString() : "?";

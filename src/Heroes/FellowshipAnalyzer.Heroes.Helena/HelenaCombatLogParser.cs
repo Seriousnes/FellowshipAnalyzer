@@ -15,6 +15,7 @@ namespace FellowshipAnalyzer.Heroes.Helena.Analysis;
 [AddAnalyzer<EmpoweredShieldSlamAnalyzer>]
 [AddAnalyzer<ShieldMasteryAnalyzer>]
 [AddAnalyzer<HighCommandAnalyzer>]
+[AddAnalyzer<MasterOfWarAnalyzer>]
 [AddAnalyzer<SwordAndBoardAnalyzer>]
 [AddAnalyzer<GreaterShockwaveAnalyzer>]
 [AddAnalyzer<HelenaStatBuffs>]

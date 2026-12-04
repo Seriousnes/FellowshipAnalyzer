@@ -3,6 +3,7 @@ using FellowshipAnalyzer.Core.Common.Spells;
 using GundeSpells = FellowshipAnalyzer.Core.Common.Spells.Gunde.Spells;
 using GundeLegendaries = FellowshipAnalyzer.Core.Common.Spells.Gunde.Legendaries;
 using RimeSpells = FellowshipAnalyzer.Core.Common.Spells.Rime.Spells;
+using XavianSpells = FellowshipAnalyzer.Core.Common.Spells.Xavian.Spells;
 
 using Shouldly;
 using Xunit;
@@ -75,4 +76,8 @@ public class GeneratedRegistryTests
     [Fact]
     public void RimeRegistry_ScalesFrostBoltsCastTimeWithHaste() =>
         RimeSpells.FrostBolt.CastTimeScalesWithHaste.ShouldBe(true);
+
+    [Fact]
+    public void XavianRegistry_MarksInterruptAsInterruptingASpell() =>
+        XavianSpells.Interrupt.InterruptsSpell.ShouldBe(true);
 }

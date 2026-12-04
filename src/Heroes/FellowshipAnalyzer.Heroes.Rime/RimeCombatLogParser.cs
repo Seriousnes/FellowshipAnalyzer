@@ -9,7 +9,6 @@ namespace FellowshipAnalyzer.Heroes.Rime.Analysis;
 [AddAnalyzer<SingleTargetEmbraceAnalyzer>]
 [AddAnalyzer<AoeEmbraceAnalyzer>]
 [AddAnalyzer<MajorCooldownAnalyzer>]
-[AddAnalyzer<DowntimeAnalyzer>]
 [AddModule<Modules.Abilities>]
 [AddModule<RimeAuras>]
 [AddAnalyzer<WintersEmbraceUpliftTracker>]
