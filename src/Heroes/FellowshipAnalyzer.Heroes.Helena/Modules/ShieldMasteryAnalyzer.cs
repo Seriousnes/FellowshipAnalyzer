@@ -1,7 +1,7 @@
 using FellowshipAnalyzer.Core.Analysis;
+using FellowshipAnalyzer.Core.Common;
 using FellowshipAnalyzer.Core.Common.Spells.Helena;
 using FellowshipAnalyzer.Core.Events;
-using FellowshipAnalyzer.Core.Game;
 
 using HelenaTalents = FellowshipAnalyzer.Core.Common.Spells.HelenaTalents;
 
@@ -9,6 +9,7 @@ namespace FellowshipAnalyzer.Heroes.Helena.Modules;
 
 [RequiresTalent(HelenaTalents.ShieldMastery)]
 [Dependency<SpellUsable>]
+[Dependency<ToughnessTracker>]
 public sealed partial class ShieldMasteryAnalyzer : Analyzer
 {
     private readonly Dictionary<int, Contribution> _contributions = [];
@@ -34,7 +35,9 @@ public sealed partial class ShieldMasteryAnalyzer : Analyzer
     [On<DamageEvent>(To = Actor.Player)]
     private void OnDamageTaken(DamageEvent damageEvent)
     {
-        if (FindToughness(damageEvent.TargetResources) is not { Max: > 0 } toughness)
+        if (damageEvent.HitType == HitType.Block) return;
+
+        if (ToughnessTracker.ShareAt(damageEvent) is not { } toughnessShare)
         {
             _hitsWithoutToughness++;
             return;
@@ -42,7 +45,7 @@ public sealed partial class ShieldMasteryAnalyzer : Analyzer
 
         _hitsTaken++;
 
-        var share = Math.Clamp(toughness.Amount / (double)toughness.Max, 0, 1);
+        var share = Math.Clamp(toughnessShare, 0, 1);
         if (share <= 0) return;
 
         foreach (var target in Targets)
@@ -66,17 +69,6 @@ public sealed partial class ShieldMasteryAnalyzer : Analyzer
 
         var seconds = Owner.GetModule<Abilities>()?.GetExpectedCooldown(spellId) ?? 0;
         return _baseCooldownMs[spellId] = (int)(seconds * 1000);
-    }
-
-    private static ClassResource? FindToughness(ActorResources? resources)
-    {
-        if (resources?.Resources is not { Count: > 0 } list) return null;
-
-        foreach (var resource in list)
-            if (resource.Type == ResourceTypes.Secondary)
-                return resource;
-
-        return null;
     }
 
     private Computed Result => field ??= Compute();

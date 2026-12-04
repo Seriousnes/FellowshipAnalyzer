@@ -23,8 +23,8 @@ namespace FellowshipAnalyzer.Heroes.Aeona.Modules;
 /// </para>
 /// <para>
 /// A hit is compared to the Chrona the player held before it, the same convention
-/// <see cref="ChronaGeneratedBelowThreshold"/> applies to a gain. A Chrona change the hit's own resource
-/// block revealed is dispatched ahead of the hit, so the hit reads the amount before that change.
+/// <see cref="ChronaGeneratedBelowThreshold"/> applies to a gain. A Chrona change read at the hit's
+/// timestamp follows the hit, so <see cref="ChronaTracker.AmountAt"/> at the hit is the amount before it.
 /// </para>
 /// </remarks>
 [RequiresTalent(AeonaTalents.Synchronicity)]
@@ -33,8 +33,6 @@ namespace FellowshipAnalyzer.Heroes.Aeona.Modules;
 public sealed partial class SynchronicityAnalyzer : Analyzer
 {
     private int? _chronaGeneratedBelowThreshold;
-
-    private ResourceChangeEvent? _lastChronaChange;
 
     /// <summary>
     /// The share of maximum Chrona below which Synchronicity increases generation. Codex
@@ -86,23 +84,11 @@ public sealed partial class SynchronicityAnalyzer : Analyzer
         DamageAboveThreshold
         * (SynchronicityDamageIncrease / (1 + SynchronicityDamageIncrease));
 
-    [On<ResourceChangeEvent>(By = Actor.Player)]
-    private void OnPlayerResourceChange(ResourceChangeEvent e)
-    {
-        if (e.ResourceChangeType == ResourceTypes.Primary)
-            _lastChronaChange = e;
-    }
-
     [On<DamageEvent>(By = Actor.Player)]
     private void OnPlayerDamage(DamageEvent e)
     {
         if (SpendsChrona(e.Ability.FSLID)) return;
-
-        var held = _lastChronaChange is { } change && ReferenceEquals(change.Trigger, e)
-            ? change.PreviousResourceAmount ?? 0
-            : ChronaTracker.AmountAt(ResourceTypes.Primary, e.Timestamp);
-
-        if (held <= Threshold) return;
+        if (ChronaTracker.AmountAt(ResourceTypes.Primary, e.Timestamp) <= Threshold) return;
 
         DamageAboveThreshold += e.Amount;
     }
