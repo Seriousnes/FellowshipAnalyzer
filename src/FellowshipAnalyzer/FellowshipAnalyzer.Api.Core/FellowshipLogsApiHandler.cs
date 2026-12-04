@@ -217,7 +217,7 @@ public sealed class FellowshipLogsApiHandler(
             && HasRequestedDungeon(cachedPreload, dungeonId))
         {
             ApplyNoStoreCacheHeaders(context.Response, hit: true);
-            return Json(cachedPreload);
+            return Json(await WithSeasonsAsync(cachedPreload, cancellationToken));
         }
 
         var blobKey = CacheKeys.BlobAnalysis(reportCode, dungeonId);
@@ -241,7 +241,7 @@ public sealed class FellowshipLogsApiHandler(
             {
                 cache.Set(cacheKey, blobPreload, CreateAnalysisPreloadCacheEntryOptions(blobPreload, cacheOptions));
                 ApplyNoStoreCacheHeaders(context.Response, hit: true);
-                return Json(blobPreload);
+                return Json(await WithSeasonsAsync(blobPreload, cancellationToken));
             }
         }
 
@@ -254,7 +254,7 @@ public sealed class FellowshipLogsApiHandler(
         if (!HasRequestedDungeon(preload, dungeonId))
         {
             ApplyNoStoreCacheHeaders(context.Response, hit: false);
-            return Json(preload);
+            return Json(await WithSeasonsAsync(preload, cancellationToken));
         }
 
         var analysisDuration = GetAnalysisPreloadCacheDuration(preload, cacheOptions);
@@ -275,7 +275,7 @@ public sealed class FellowshipLogsApiHandler(
             CachePartition.Metadata, blobKey);
 
         ApplyNoStoreCacheHeaders(context.Response, hit: false);
-        return Json(preload);
+        return Json(await WithSeasonsAsync(preload, cancellationToken));
     }
 
     [ApiEndpoint("GET", "character/{id:int}")]
@@ -437,6 +437,92 @@ public sealed class FellowshipLogsApiHandler(
                 "Persistent cache write-through failed partition={Partition} key={Key}.",
                 partition, key);
         }
+    }
+
+    private async Task<AnalysisPreload> WithSeasonsAsync(AnalysisPreload preload, CancellationToken cancellationToken) =>
+        preload with
+        {
+            ReportInfo = preload.ReportInfo with { Seasons = await TryGetSeasonsAsync(cancellationToken) }
+        };
+
+    private async Task<SeasonList?> TryGetSeasonsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetSeasonsAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception, "Seasons lookup failed.");
+            return null;
+        }
+    }
+
+    private async Task<SeasonList?> GetSeasonsAsync(CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(CacheKeys.Seasons, out SeasonList? cachedSeasons) && cachedSeasons is not null)
+        {
+            return cachedSeasons;
+        }
+
+        var duration = PositiveDuration(cacheOptions.SeasonsCacheDuration, TimeSpan.FromHours(1));
+
+        var blobEntry = await persistentCache.GetAsync(CachePartition.Metadata, CacheKeys.BlobSeasons, cancellationToken);
+        if (blobEntry is not null)
+        {
+            SeasonList? blobSeasons;
+            try
+            {
+                blobSeasons = await JsonSerializer.DeserializeAsync<SeasonList>(
+                    blobEntry.Content, jsonOptions, cancellationToken);
+            }
+            catch (JsonException)
+            {
+                blobSeasons = null;
+            }
+            await blobEntry.Content.DisposeAsync();
+
+            if (blobSeasons?.Current is not null)
+            {
+                var memoryOptions = blobEntry.ExpiresAt is { } blobExpiresAt && blobExpiresAt > DateTimeOffset.UtcNow
+                    ? new MemoryCacheEntryOptions { AbsoluteExpiration = blobExpiresAt }
+                    : new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = duration };
+                cache.Set(CacheKeys.Seasons, blobSeasons, memoryOptions);
+                return blobSeasons;
+            }
+        }
+
+        using var lease = upstreamRateLimiter.AttemptAcquire();
+        if (!lease.IsAcquired)
+        {
+            logger.LogWarning("Seasons upstream limited");
+            return null;
+        }
+
+        var seasons = await fellowshipLogsService.GetSeasonsAsync(cancellationToken);
+        if (seasons.Current is null)
+        {
+            return seasons;
+        }
+
+        cache.Set(CacheKeys.Seasons, seasons, new MemoryCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = duration
+        });
+
+        var seasonsBytes = JsonSerializer.SerializeToUtf8Bytes(seasons, jsonOptions);
+        WriteThroughInBackground(
+            persistentCache.SetAsync(
+                CachePartition.Metadata, CacheKeys.BlobSeasons,
+                seasonsBytes,
+                new PersistentCacheWriteOptions(
+                    ExpiresAt: DateTimeOffset.UtcNow.Add(duration),
+                    ContentType: "application/json",
+                    ContentEncoding: null),
+                appLifetime.ApplicationStopping),
+            CachePartition.Metadata, CacheKeys.BlobSeasons);
+
+        return seasons;
     }
 
     private void ApplyCompletedEventsCacheHeaders(HttpResponse response, DateTimeOffset? expiresAt, bool hit)

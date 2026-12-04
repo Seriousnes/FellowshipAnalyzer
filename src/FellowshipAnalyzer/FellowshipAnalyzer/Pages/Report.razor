@@ -5,6 +5,8 @@
 @using CoreReportActor = FellowshipAnalyzer.Core.FellowshipLogs.ReportActor
 @using CoreReportDungeon = FellowshipAnalyzer.Core.FellowshipLogs.ReportDungeon
 @using CoreReportInfo = FellowshipAnalyzer.Core.FellowshipLogs.ReportInfo
+@using DungeonSeason = FellowshipAnalyzer.Core.FellowshipLogs.DungeonSeason
+@using DungeonSeasonException = FellowshipAnalyzer.Core.FellowshipLogs.DungeonSeasonException
 @using FellowshipAnalyzer.Core.UI.Deaths
 @using FellowshipAnalyzer.Core.UI.Icons
 @using FellowshipAnalyzer.Core.UI.Timeline
@@ -80,6 +82,10 @@
     else if (!string.IsNullOrWhiteSpace(_error))
     {
         <section class="status-panel error">@_error</section>
+    }
+    else if (_otherSeason is { } otherSeason)
+    {
+        <SeasonNotice Current="@otherSeason.Current" Dungeon="@otherSeason" />
     }
     else if (_context is { IsWip: true })
     {
@@ -183,6 +189,7 @@
     private CoreReportInfo? _reportInfo;
     private bool _isLoading = true;
     private string? _error;
+    private DungeonSeason? _otherSeason;
     private string _aboutSubViewId = "overview";
     private PullStartEvent? _selectedPull;
 
@@ -224,6 +231,10 @@
         {
             _context = await AnalysisService.RunAsync(ReportCode, DungeonId, PlayerId, UpdateReportInfoAsync);
             _reportInfo = _context.ReportInfo;
+        }
+        catch (DungeonSeasonException exception)
+        {
+            _otherSeason = exception.Season;
         }
         catch (Exception exception)
         {

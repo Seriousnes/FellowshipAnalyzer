@@ -135,6 +135,17 @@ public static partial class GraphQLMapper
         return new CharacterReports(source.Name, reports);
     }
 
+    public static SeasonList MapSeasons(this IReadOnlyList<IGetSeasons_WorldData_Zones?> source) =>
+        new([.. source
+            .Where(zone => zone is not null)
+            .Select(zone => new Season(
+                zone!.Id,
+                zone.Name,
+                zone.Frozen,
+                zone.Encounters is { } encounters
+                    ? [.. encounters.Where(encounter => encounter is not null).Select(encounter => encounter!.Id)]
+                    : []))]);
+
     [MapProperty(
         nameof(IGetCharacterReports_CharacterData_Character_RecentReports_Data.Fights),
         nameof(ReportSummary.DungeonCount),
