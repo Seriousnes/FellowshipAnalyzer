@@ -8,6 +8,11 @@ namespace FellowshipAnalyzer.Core.Analysis.Normalizers;
 /// Populates <see cref="IAbilityEvent.Ability"/> and <see cref="IExtraAbilityEvent.ExtraAbility"/>
 /// on events from report master data.
 /// <para>
+/// Every <see cref="IAbilityEvent"/> receives an ability, ability id 0 included, so a handler filtered
+/// by spell never reads a null ability. <see cref="IExtraAbilityEvent.ExtraAbility"/> is resolved for a
+/// non-zero id only.
+/// </para>
+/// <para>
 /// Runs at <see cref="Priority"/> -100, before <see cref="CastLinkNormalizer"/> (priority 0),
 /// because that normalizer reads <c>Ability.FSLID</c> for cast matching.
 /// </para>
@@ -22,7 +27,7 @@ public sealed class AbilityMasterDataNormalizer(ReportMasterDataService masterDa
     {
         foreach (var e in events)
         {
-            if (e is IAbilityEvent abilityEvent && abilityEvent.AbilityGameId != 0)
+            if (e is IAbilityEvent abilityEvent)
             {
                 if (abilityEvent.Ability is null or { FSLID.Value: 0 })
                     abilityEvent.Ability = masterData.GetAbility(abilityEvent.AbilityGameId);

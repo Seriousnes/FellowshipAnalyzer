@@ -14,7 +14,6 @@ public class Abilities : CoreAbilities
         {
             PrimarySpell = Spells.BrainFreeze,
             Category = SpellCategory.Utility,
-            CastableWhileCasting = true,
         },
         new()
         {
@@ -61,7 +60,6 @@ public class Abilities : CoreAbilities
         {
             PrimarySpell = Spells.IceBlitz,
             Category = SpellCategory.Cooldowns,
-            CastableWhileCasting = true,
         },
         new()
         {
