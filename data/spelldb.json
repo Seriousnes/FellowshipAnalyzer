@@ -2789,7 +2789,7 @@
     },
     "MaidenOfDeathBuff": {
       "kind": "effect",
-      "id": 1714,
+      "id": 2194,
       "name": "Maiden of Death",
       "icon": "Mara_Maiden"
     },
@@ -7913,6 +7913,7 @@
       },
       "MacabreStratagem": {
         "kind": "talent",
+        "uniqueTalentId": 10000,
         "id": 8,
         "name": "Macabre Stratagem",
         "icon": "T_Nhance_RPG_Shadow_16"
@@ -14494,9 +14495,8 @@
           "MaxCharges": 1
         },
         "MaidenOfDeathBuff": {
-          "ChargeDuration": 60,
-          "EnergyGainMultiplier": 1.2,
-          "MaxCharges": 1
+          "DamageMultiplier": 1.2,
+          "DamageMultiplierAtLowHealth": 1.4
         },
         "MalevolenceArachnidAssault": {
           "DamageScaler": 2,
