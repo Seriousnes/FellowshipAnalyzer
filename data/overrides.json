@@ -575,6 +575,10 @@
     },
     "SkitteringBladesPoisonAoeDamage": {
       "icon": "T_ArcaneCoils"
+    },
+    "MaidenOfDeathBuff": {
+      "id": 2194,
+      "kind": "effect"
     }
   },
   "meiko": {
@@ -805,6 +809,13 @@
     "InvictusCooldownRecovery": {
       "id": 2719,
       "kind": "effect"
+    }
+  },
+  "talents": {
+    "mara": {
+      "MacabreStratagem": {
+        "uniqueTalentId": 10000
+      }
     }
   }
 }

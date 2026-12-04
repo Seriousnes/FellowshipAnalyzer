@@ -140,12 +140,18 @@ public record Effect : Spell
     public override FSLID FSLID => FSLID.FromNative(SpellKind.Effect, Id);
 }
 
-/// <summary>A talent: namespaced id <c>2_000_000 + Id</c>.</summary>
+/// <summary>A talent: namespaced id <c>2_000_000 + (UniqueTalentId ?? Id)</c>.</summary>
 public record Talent : Spell
 {
     /// <inheritdoc/>
     [JsonIgnore]
-    public override FSLID FSLID => FSLID.FromNative(SpellKind.Talent, Id);
+    public override FSLID FSLID => FSLID.FromNative(SpellKind.Talent, UniqueTalentId ?? Id);
+
+    /// <summary>
+    /// The id the game logs for a talent with no character augmentation asset; <c>null</c> for a talent
+    /// logged under <see cref="Spell.Id"/>.
+    /// </summary>
+    public int? UniqueTalentId { get; init; }
 }
 
 /// <summary>A weapon trait: namespaced id <c>3_000_000 + Id</c>.</summary>

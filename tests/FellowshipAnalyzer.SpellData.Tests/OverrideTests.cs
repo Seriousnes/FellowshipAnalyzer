@@ -26,6 +26,17 @@ public class OverrideTests
     }
 
     [Fact]
+    public void Run_PointsMaraMaidenOfDeathBuffAtTheEffectTheLogWrites()
+    {
+        var result = MergeEngine.Run(MergeInputs.Load());
+
+        var buff = result.Spells.Single(x => x.Scope == "mara" && x.Member == "MaidenOfDeathBuff").Spell;
+        buff.FSLID.Value.ShouldBe(1002194);
+        buff.Name.ShouldBe("Maiden of Death");
+        buff.Icon.ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public void Patch_OverridesScalar()
     {
         var overrides = OverridesSource.FromInline("""
