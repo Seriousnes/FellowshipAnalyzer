@@ -213,7 +213,8 @@ public sealed class FellowshipLogsApiHandler(
 
         var cacheKey = CacheKeys.Analysis(reportCode, dungeonId);
 
-        if (cache.TryGetValue(cacheKey, out AnalysisPreload? cachedPreload) && cachedPreload is not null)
+        if (cache.TryGetValue(cacheKey, out AnalysisPreload? cachedPreload) && cachedPreload is not null
+            && HasRequestedDungeon(cachedPreload, dungeonId))
         {
             ApplyNoStoreCacheHeaders(context.Response, hit: true);
             return Json(cachedPreload);
@@ -235,7 +236,8 @@ public sealed class FellowshipLogsApiHandler(
             }
             await blobEntry.Content.DisposeAsync();
 
-            if (blobPreload is { ReportInfo.Dungeons: not null, MasterData: not null })
+            if (blobPreload is { ReportInfo.Dungeons: not null, MasterData: not null }
+                && HasRequestedDungeon(blobPreload, dungeonId))
             {
                 cache.Set(cacheKey, blobPreload, CreateAnalysisPreloadCacheEntryOptions(blobPreload, cacheOptions));
                 ApplyNoStoreCacheHeaders(context.Response, hit: true);
@@ -249,6 +251,12 @@ public sealed class FellowshipLogsApiHandler(
         }
 
         var preload = await fellowshipLogsService.GetReportMasterDataAsync(reportCode, dungeonId, cancellationToken);
+        if (!HasRequestedDungeon(preload, dungeonId))
+        {
+            ApplyNoStoreCacheHeaders(context.Response, hit: false);
+            return Json(preload);
+        }
+
         var analysisDuration = GetAnalysisPreloadCacheDuration(preload, cacheOptions);
         var analysisExpiresAt = DateTimeOffset.UtcNow.Add(analysisDuration);
 
@@ -464,13 +472,20 @@ public sealed class FellowshipLogsApiHandler(
         AnalysisPreload preload,
         FellowshipLogsCacheOptions cacheOptions)
     {
-        if (preload.ReportInfo.Dungeons.Any(dungeon => dungeon.InProgress)
+        if (preload.ReportInfo.Dungeons.Count == 0
+            || preload.ReportInfo.Dungeons.Any(dungeon => dungeon.InProgress)
             || ReportEndedRecently(preload.ReportInfo, cacheOptions.RecentReportWindow))
         {
             return PositiveDuration(cacheOptions.RecentReportMetadataCacheDuration, TimeSpan.FromMinutes(10));
         }
 
         return PositiveDuration(cacheOptions.StableReportMetadataCacheDuration, TimeSpan.FromDays(30));
+    }
+
+    private static bool HasRequestedDungeon(AnalysisPreload preload, int? dungeonId)
+    {
+        return dungeonId is null
+            || preload.ReportInfo.Dungeons.Any(dungeon => dungeon.Id == dungeonId);
     }
 
     private static bool ReportEndedRecently(ReportInfo reportInfo, TimeSpan recentWindow)
