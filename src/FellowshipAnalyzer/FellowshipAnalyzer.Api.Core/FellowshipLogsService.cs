@@ -26,43 +26,41 @@ public sealed class FellowshipLogsService(IFellowshipLogsApiClient client, Recyc
         if (dungeonId <= 0)
             throw new ArgumentOutOfRangeException(nameof(dungeonId), "Dungeon ID must be greater than zero.");
 
-        var result = await client.GetEvents.ExecuteAsync(
-            reportCode, [dungeonId], playerId, cancellationToken);
-        ThrowIfErrors(result);
-
-        var report = result.Data!.ReportData?.Report
-            ?? throw new InvalidOperationException("GraphQL response did not contain expected event data.");
-
-        var inProgress = report.Fights?.FirstOrDefault(f => f is not null)?.InProgress ?? false;
-        var data = report.Events?.Data;
-        var hasEvents = false;
-
         using var stream = streamManager.GetStream("fellowship-events");
-        using (var writer = new Utf8JsonWriter((Stream)stream))
+        using var writer = new Utf8JsonWriter((Stream)stream);
+
+        var first = await GetEventsPageAsync(
+            reportCode, dungeonId, playerId, includeDungeon: true, startTime: 0, endTime: 0, cancellationToken);
+        var dungeon = first.Fights?.FirstOrDefault(f => f is not null);
+        var inProgress = dungeon?.InProgress ?? false;
+
+        writer.WriteStartObject();
+        writer.WriteBoolean("inProgress", inProgress);
+        writer.WritePropertyName("events");
+        writer.WriteStartArray();
+
+        var page = first.Events;
+        var pageStartTime = 0d;
+        var eventCount = 0;
+        while (true)
         {
-            writer.WriteStartObject();
-            writer.WriteBoolean("inProgress", inProgress);
-            writer.WritePropertyName("events");
+            eventCount += WriteEvents(writer, page?.Data);
+            writer.Flush();
 
-            if (data is { ValueKind: JsonValueKind.Array } d)
-            {
-                hasEvents = d.GetArrayLength() > 0;
-                d.WriteTo(writer);
-            }
-            else if (data is null)
-            {
-                writer.WriteStartArray();
-                writer.WriteEndArray();
-            }
-            else
-            {
-                throw new InvalidOperationException($"Unexpected JSON kind for events data: {data.Value.ValueKind}.");
-            }
+            if (NextPageStartTime(page?.NextPageTimestamp, pageStartTime) is not { } nextStartTime)
+                break;
 
-            writer.WriteEndObject();
+            var next = await GetEventsPageAsync(
+                reportCode, dungeonId, playerId, includeDungeon: false, startTime: nextStartTime, endTime: DungeonEndTime(dungeon?.EndTime), cancellationToken);
+            page = next.Events;
+            pageStartTime = nextStartTime;
         }
 
-        return new RawEventsResult(stream.ToArray(), inProgress, hasEvents);
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+        writer.Flush();
+
+        return new RawEventsResult(stream.ToArray(), inProgress, eventCount > 0);
     }
 
     /// <summary>
@@ -81,15 +79,35 @@ public sealed class FellowshipLogsService(IFellowshipLogsApiClient client, Recyc
         if (dungeonId <= 0)
             throw new ArgumentOutOfRangeException(nameof(dungeonId), "Dungeon ID must be greater than zero.");
 
-        var result = await client.GetDeaths.ExecuteAsync(
-            reportCode, [dungeonId], cancellationToken);
-        ThrowIfErrors(result);
+        var enemyDeaths = new List<JsonElement>();
+        var friendlyDeaths = new List<JsonElement>();
 
-        var report = result.Data!.ReportData?.Report
-            ?? throw new InvalidOperationException("GraphQL response did not contain expected death data.");
+        var first = await GetDeathsPageAsync(
+            reportCode, dungeonId, includeDungeon: true, enemyDeathsStartTime: 0, friendlyDeathsStartTime: 0, endTime: 0, cancellationToken);
+        var dungeon = first.Fights?.FirstOrDefault(f => f is not null);
+        var inProgress = dungeon?.InProgress ?? false;
 
-        var inProgress = report.Fights?.FirstOrDefault(f => f is not null)?.InProgress ?? false;
-        var deathCount = 0;
+        AddEvents(enemyDeaths, first.EnemyDeaths?.Data);
+        AddEvents(friendlyDeaths, first.FriendlyDeaths?.Data);
+        var enemyStartTime = NextPageStartTime(first.EnemyDeaths?.NextPageTimestamp, 0);
+        var friendlyStartTime = NextPageStartTime(first.FriendlyDeaths?.NextPageTimestamp, 0);
+
+        while (enemyStartTime is not null || friendlyStartTime is not null)
+        {
+            var next = await GetDeathsPageAsync(
+                reportCode, dungeonId, false, enemyStartTime, friendlyStartTime, DungeonEndTime(dungeon?.EndTime), cancellationToken);
+
+            if (enemyStartTime is { } enemyStart)
+            {
+                AddEvents(enemyDeaths, next.EnemyDeaths?.Data);
+                enemyStartTime = NextPageStartTime(next.EnemyDeaths?.NextPageTimestamp, enemyStart);
+            }
+            if (friendlyStartTime is { } friendlyStart)
+            {
+                AddEvents(friendlyDeaths, next.FriendlyDeaths?.Data);
+                friendlyStartTime = NextPageStartTime(next.FriendlyDeaths?.NextPageTimestamp, friendlyStart);
+            }
+        }
 
         using var stream = streamManager.GetStream("fellowship-deaths");
         using (var writer = new Utf8JsonWriter((Stream)stream))
@@ -98,30 +116,101 @@ public sealed class FellowshipLogsService(IFellowshipLogsApiClient client, Recyc
             writer.WriteBoolean("inProgress", inProgress);
             writer.WritePropertyName("events");
             writer.WriteStartArray();
-            deathCount += WriteDeaths(writer, report.EnemyDeaths?.Data);
-            deathCount += WriteDeaths(writer, report.FriendlyDeaths?.Data);
+            foreach (var death in enemyDeaths.Concat(friendlyDeaths))
+            {
+                death.WriteTo(writer);
+            }
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
 
-        return new RawEventsResult(stream.ToArray(), inProgress, deathCount > 0);
+        return new RawEventsResult(stream.ToArray(), inProgress, enemyDeaths.Count + friendlyDeaths.Count > 0);
 
-        static int WriteDeaths(Utf8JsonWriter writer, JsonElement? data)
+        static void AddEvents(List<JsonElement> events, JsonElement? data)
         {
-            if (data is not { ValueKind: JsonValueKind.Array } array)
+            foreach (var element in EnumerateEvents(data))
             {
-                return 0;
+                events.Add(element.Clone());
             }
-
-            var count = 0;
-            foreach (var element in array.EnumerateArray())
-            {
-                element.WriteTo(writer);
-                count++;
-            }
-            return count;
         }
     }
+
+    private async Task<IGetEvents_ReportData_Report> GetEventsPageAsync(
+        string reportCode, int dungeonId, int playerId, bool includeDungeon, double startTime, double endTime,
+        CancellationToken cancellationToken)
+    {
+        var result = await client.GetEvents.ExecuteAsync(
+            code: reportCode,
+            fightIDs: [dungeonId],
+            sourceID: playerId,
+            includeDungeon: includeDungeon,
+            startTime: startTime,
+            endTime: endTime,
+            cancellationToken: cancellationToken);
+        ThrowIfErrors(result);
+
+        return result.Data!.ReportData?.Report
+            ?? throw new InvalidOperationException("GraphQL response did not contain expected event data.");
+    }
+
+    private async Task<IGetDeaths_ReportData_Report> GetDeathsPageAsync(
+        string reportCode, int dungeonId, bool includeDungeon, double? enemyDeathsStartTime, double? friendlyDeathsStartTime, double endTime,
+        CancellationToken cancellationToken)
+    {
+        var result = await client.GetDeaths.ExecuteAsync(
+            code: reportCode,
+            fightIDs: [dungeonId],
+            includeDungeon: includeDungeon,
+            includeEnemyDeaths: enemyDeathsStartTime is not null,
+            enemyDeathsStartTime: enemyDeathsStartTime ?? 0,
+            includeFriendlyDeaths: friendlyDeathsStartTime is not null,
+            friendlyDeathsStartTime: friendlyDeathsStartTime ?? 0,
+            endTime: endTime,
+            cancellationToken: cancellationToken);
+        ThrowIfErrors(result);
+
+        return result.Data!.ReportData?.Report
+            ?? throw new InvalidOperationException("GraphQL response did not contain expected death data.");
+    }
+
+    /// <summary>
+    /// Start time of the page after one that began at <paramref name="pageStartTime"/>, or <c>null</c>
+    /// on the last page. Throws when the upstream <c>nextPageTimestamp</c> does not advance past the page's start.
+    /// </summary>
+    private static double? NextPageStartTime(double? nextPageTimestamp, double pageStartTime)
+    {
+        if (nextPageTimestamp is { } next && next <= pageStartTime)
+            throw new InvalidOperationException(
+                $"Event page starting at {pageStartTime} returned nextPageTimestamp {next}, which does not advance the stream.");
+
+        return nextPageTimestamp;
+    }
+
+    /// <summary>
+    /// End time for follow-up pages. The upstream answers a page with a start time and no end time
+    /// as an empty last page.
+    /// </summary>
+    private static double DungeonEndTime(double? dungeonEndTime) =>
+        dungeonEndTime
+            ?? throw new InvalidOperationException("Event stream has a next page, but the response did not contain the dungeon's end time.");
+
+    private static int WriteEvents(Utf8JsonWriter writer, JsonElement? data)
+    {
+        var count = 0;
+        foreach (var element in EnumerateEvents(data))
+        {
+            element.WriteTo(writer);
+            count++;
+        }
+        return count;
+    }
+
+    private static IEnumerable<JsonElement> EnumerateEvents(JsonElement? data) => data switch
+    {
+        null => [],
+        { ValueKind: JsonValueKind.Array } array => array.EnumerateArray(),
+        { } other => throw new InvalidOperationException($"Unexpected JSON kind for events data: {other.ValueKind}."),
+    };
 
     internal async Task<UsageFacts> GetUsageFactsAsync(
         string reportCode, int playerId, int dungeonId,

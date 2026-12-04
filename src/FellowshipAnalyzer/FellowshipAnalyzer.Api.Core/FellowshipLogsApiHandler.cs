@@ -70,14 +70,10 @@ public sealed class FellowshipLogsApiHandler(
 
         if (blobEntry is not null)
         {
+            var stored = await StoredPayloadAsync(context, blobEntry, cancellationToken);
             ApplyCompletedEventsCacheHeaders(context.Response, blobEntry.ExpiresAt, hit: true);
-            Stream payload = blobEntry.Content;
-            if (string.Equals(blobEntry.ContentEncoding, "gzip", StringComparison.OrdinalIgnoreCase))
-            {
-                payload = new GZipStream(blobEntry.Content, CompressionMode.Decompress, leaveOpen: false);
-            }
             logger.LogInformation("Events cache=HIT");
-            return Results.Stream(payload, "application/json");
+            return stored;
         }
 
         if (TryAcquireUpstream(context) is { } upstreamLimited)
@@ -112,7 +108,7 @@ public sealed class FellowshipLogsApiHandler(
 
             ApplyCompletedEventsCacheHeaders(context.Response, expiresAt, hit: false);
             logger.LogInformation("Events hero={Hero} dungeon={Dungeon} cache=MISS", usage.Hero, usage.Dungeon);
-            return Results.Bytes(result.JsonBytes, "application/json");
+            return CompletedPayload(context, result.JsonBytes, gzipBytes);
         }
         else
         {
@@ -150,13 +146,9 @@ public sealed class FellowshipLogsApiHandler(
 
         if (blobEntry is not null)
         {
+            var stored = await StoredPayloadAsync(context, blobEntry, cancellationToken);
             ApplyCompletedEventsCacheHeaders(context.Response, blobEntry.ExpiresAt, hit: true);
-            Stream payload = blobEntry.Content;
-            if (string.Equals(blobEntry.ContentEncoding, "gzip", StringComparison.OrdinalIgnoreCase))
-            {
-                payload = new GZipStream(blobEntry.Content, CompressionMode.Decompress, leaveOpen: false);
-            }
-            return Results.Stream(payload, "application/json");
+            return stored;
         }
 
         if (TryAcquireUpstream(context) is { } upstreamLimited)
@@ -185,7 +177,7 @@ public sealed class FellowshipLogsApiHandler(
                 CachePartition.Events, blobKey);
 
             ApplyCompletedEventsCacheHeaders(context.Response, expiresAt, hit: false);
-            return Results.Bytes(result.JsonBytes, "application/json");
+            return CompletedPayload(context, result.JsonBytes, gzipBytes);
         }
 
         ApplyNoStoreCacheHeaders(context.Response, hit: false);
@@ -408,6 +400,65 @@ public sealed class FellowshipLogsApiHandler(
 
         return Results.Json(new { error = "Upstream capacity limit reached. Please retry shortly." }, jsonOptions, statusCode: 429);
     }
+
+    /// <summary>
+    /// Completed events or deaths payload from the persistent cache. A gzip entry is sent as stored,
+    /// with <c>Content-Encoding: gzip</c>, to a request accepting gzip, and decompressed for any other request.
+    /// The payload is read whole before the response starts, so the response has a <c>Content-Length</c>.
+    /// </summary>
+    private async Task<IResult> StoredPayloadAsync(
+        HttpContext context, PersistentCacheEntry entry, CancellationToken cancellationToken)
+    {
+        var storedAsGzip = string.Equals(entry.ContentEncoding, "gzip", StringComparison.OrdinalIgnoreCase);
+        var sendAsStored = !storedAsGzip || AcceptsGzip(context.Request);
+
+        var payload = streamManager.GetStream("stored-payload");
+        try
+        {
+            await using Stream source = sendAsStored
+                ? entry.Content
+                : new GZipStream(entry.Content, CompressionMode.Decompress, leaveOpen: false);
+            await source.CopyToAsync(payload, cancellationToken);
+        }
+        catch
+        {
+            await payload.DisposeAsync();
+            throw;
+        }
+
+        if (storedAsGzip)
+        {
+            context.Response.Headers.Vary = "Accept-Encoding";
+            if (sendAsStored)
+            {
+                context.Response.Headers.ContentEncoding = "gzip";
+            }
+        }
+
+        payload.Position = 0;
+        return Results.Stream(payload, "application/json");
+    }
+
+    /// <summary>
+    /// Completed events or deaths payload fetched from upstream. A request accepting gzip receives
+    /// <paramref name="gzipBytes"/> with <c>Content-Encoding: gzip</c>; any other request receives <paramref name="jsonBytes"/>.
+    /// </summary>
+    private static IResult CompletedPayload(HttpContext context, byte[] jsonBytes, byte[] gzipBytes)
+    {
+        context.Response.Headers.Vary = "Accept-Encoding";
+        if (AcceptsGzip(context.Request))
+        {
+            context.Response.Headers.ContentEncoding = "gzip";
+            return Results.Bytes(gzipBytes, "application/json");
+        }
+
+        return Results.Bytes(jsonBytes, "application/json");
+    }
+
+    private static bool AcceptsGzip(HttpRequest request) =>
+        request.GetTypedHeaders().AcceptEncoding.Any(encoding =>
+            encoding.Quality is not 0
+            && (encoding.Value.Equals("gzip", StringComparison.OrdinalIgnoreCase) || encoding.Value == "*"));
 
     private IResult Json<T>(T value) => Results.Json(value, jsonOptions);
 

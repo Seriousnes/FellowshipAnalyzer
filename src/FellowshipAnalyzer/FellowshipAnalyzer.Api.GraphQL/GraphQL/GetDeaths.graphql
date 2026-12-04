@@ -1,14 +1,17 @@
-query GetDeaths($code: String!, $fightIDs: [Int]) {
+query GetDeaths($code: String!, $fightIDs: [Int], $includeDungeon: Boolean!, $includeEnemyDeaths: Boolean!, $enemyDeathsStartTime: Float!, $includeFriendlyDeaths: Boolean!, $friendlyDeathsStartTime: Float!, $endTime: Float!) {
   reportData {
     report(code: $code) {
-      fights(fightIDs: $fightIDs) {
+      fights(fightIDs: $fightIDs) @include(if: $includeDungeon) {
         inProgress
+        endTime
       }
-      enemyDeaths: events(fightIDs: $fightIDs, dataType: Deaths, hostilityType: Enemies) {
+      enemyDeaths: events(fightIDs: $fightIDs, dataType: Deaths, hostilityType: Enemies, startTime: $enemyDeathsStartTime, endTime: $endTime, limit: 10000) @include(if: $includeEnemyDeaths) {
         data
+        nextPageTimestamp
       }
-      friendlyDeaths: events(fightIDs: $fightIDs, dataType: Deaths, hostilityType: Friendlies) {
+      friendlyDeaths: events(fightIDs: $fightIDs, dataType: Deaths, hostilityType: Friendlies, startTime: $friendlyDeathsStartTime, endTime: $endTime, limit: 10000) @include(if: $includeFriendlyDeaths) {
         data
+        nextPageTimestamp
       }
     }
   }

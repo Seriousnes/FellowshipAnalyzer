@@ -8,6 +8,11 @@ namespace FellowshipAnalyzer.Services;
 
 public sealed class FellowshipLogsApiClient(HttpClient http, FellowshipAnalyzerJsonContext jsonContext, ILogger<FellowshipLogsApiClient> logger)
 {
+    /// <summary>
+    /// Version query parameter on the events URL; raising it keeps the browser from reusing an HTTP-cached events response written by an earlier API.
+    /// </summary>
+    private const int EventsPayloadVersion = 2;
+
     public async Task<AnalysisPreload> GetAnalysisPreloadAsync(
         string reportCode, int? dungeonId = null, CancellationToken ct = default)
     {
@@ -29,7 +34,7 @@ public sealed class FellowshipLogsApiClient(HttpClient http, FellowshipAnalyzerJ
         string reportCode, int playerId, int dungeonId, CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
-        var url = $"api/events?reportCode={Uri.EscapeDataString(reportCode)}&playerId={playerId}&dungeonId={dungeonId}";
+        var url = $"api/events?reportCode={Uri.EscapeDataString(reportCode)}&playerId={playerId}&dungeonId={dungeonId}&v={EventsPayloadVersion}";
         logger.LogInformation("GetRawEventsAsync sending GET {Url}", url);
 
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);

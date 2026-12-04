@@ -15,7 +15,7 @@
  */
 
 const DB_NAME = 'fellowship-analyzer';
-const DB_VERSION = 7;
+const DB_VERSION = 8;
 const EVENTS_STORE = 'events';
 const HISTORY_STORE = 'history';
 const MASTERDATA_STORE = 'masterdata';
@@ -65,6 +65,15 @@ function openDb() {
                 }
                 if (db.objectStoreNames.contains(MASTERDATA_STORE)) {
                     event.target.transaction.objectStore(MASTERDATA_STORE).clear();
+                }
+            }
+
+            if (event.oldVersion > 0 && event.oldVersion < 8) {
+                if (db.objectStoreNames.contains(EVENTS_STORE)) {
+                    event.target.transaction.objectStore(EVENTS_STORE).clear();
+                }
+                if (db.objectStoreNames.contains(HISTORY_STORE)) {
+                    event.target.transaction.objectStore(HISTORY_STORE).clear();
                 }
             }
         };
