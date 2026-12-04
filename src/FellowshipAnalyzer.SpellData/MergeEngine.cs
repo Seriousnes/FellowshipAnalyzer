@@ -68,6 +68,8 @@ public static class MergeEngine
                 var abilityCategory = inputs.Export.CategoryFor(ability.Category);
                 var generation = GenerationFor(
                     inputs, FSLID.FromNative(SpellKind.Ability, ability.Id), gaps, scope, member);
+                var interruptsSpell = InterruptsSpell(
+                    ability, effectsByAbility.GetValueOrDefault(ability.Id) ?? []);
 
                 var prov = new ProvenanceBuilder()
                     .Set("id", ProvenanceSource.Export)
@@ -81,6 +83,7 @@ public static class MergeEngine
                     .SetIf("globalCooldownScalesWithHaste", ability.GlobalCooldownScalesWithHaste.HasValue, ProvenanceSource.Export)
                     .SetIf("chargeGrant", ability.HasteGrantedBy.Count > 0, ProvenanceSource.Export)
                     .SetIf("castTimeScalesWithHaste", ability.CastTimeScalesWithHaste, ProvenanceSource.Export)
+                    .SetIf("interruptsSpell", interruptsSpell, ProvenanceSource.Export)
                     .SetIf("range", ability.Range.HasValue, ProvenanceSource.Export)
                     .SetIf("radius", ability.Radius.HasValue, ProvenanceSource.Export)
                     .Set("charges", ProvenanceSource.Export)
@@ -106,7 +109,8 @@ public static class MergeEngine
                     globalCooldown: ability.GlobalCooldown,
                     globalCooldownScalesWithHaste: ability.GlobalCooldownScalesWithHaste,
                     chargeGrant: ChargeGrantFor(inputs, ability, scope, member, gaps),
-                    castTimeScalesWithHaste: ability.CastTimeScalesWithHaste ? true : null);
+                    castTimeScalesWithHaste: ability.CastTimeScalesWithHaste ? true : null,
+                    interruptsSpell: interruptsSpell ? true : null);
                 spells.Add(new CuratedSpell(scope, member, spell, prov));
 
                 if (!MemberNaming.IsValidIdentifier(member))
@@ -590,6 +594,14 @@ public static class MergeEngine
     private static readonly Dictionary<ResourceTypes, int> EmptyCosts =
         [];
 
+    private const string InterruptAbilityTag = "AbilityType.Interrupt";
+
+    private const string InterruptEffectRole = "Interrupt";
+
+    private static bool InterruptsSpell(ExportAbility ability, IEnumerable<ExportEffect> effects) =>
+        ability.AbilityTags.Contains(InterruptAbilityTag)
+        && effects.Any(effect => effect.Role == InterruptEffectRole);
+
     private static Spell BuildSpell(
         SpellKind kind, int nativeId, string name, string icon,
         double? cooldown, int? range, int? radius, int charges,
@@ -601,7 +613,8 @@ public static class MergeEngine
         double? globalCooldown = null,
         bool? globalCooldownScalesWithHaste = null,
         ChargeGrant? chargeGrant = null,
-        bool? castTimeScalesWithHaste = null) =>
+        bool? castTimeScalesWithHaste = null,
+        bool? interruptsSpell = null) =>
         Spell.FromFSLID(FSLID.FromNative(kind, nativeId), name, icon) with
         {
             AbilityCategory = abilityCategory,
@@ -612,6 +625,7 @@ public static class MergeEngine
             GlobalCooldownScalesWithHaste = globalCooldownScalesWithHaste,
             ChargeGrant = chargeGrant,
             CastTimeScalesWithHaste = castTimeScalesWithHaste,
+            InterruptsSpell = interruptsSpell,
             Range = range,
             Radius = radius,
             Charges = charges,
@@ -697,6 +711,9 @@ public static class MergeEngine
         var addedGaps = new List<Gap>();
         var costs = ability is not null ? Costs.Map(ability, addedGaps, scope, member) : EmptyCosts;
         var generation = GenerationFor(inputs, FSLID.FromNative(kind, nativeId), addedGaps, scope, member);
+        var interruptsSpell = ability is not null && InterruptsSpell(
+            ability,
+            inputs.Export.Effects.Values.Where(effect => effect.PartOf is { Type: "ability" } owner && owner.Id == ability.Id));
 
         var prov = new ProvenanceBuilder()
             .Set("id", ProvenanceSource.Export)
@@ -710,6 +727,7 @@ public static class MergeEngine
             .SetIf("globalCooldownScalesWithHaste", ability?.GlobalCooldownScalesWithHaste is not null, ProvenanceSource.Export)
             .SetIf("chargeGrant", ability?.HasteGrantedBy.Count > 0, ProvenanceSource.Export)
             .SetIf("castTimeScalesWithHaste", ability?.CastTimeScalesWithHaste == true, ProvenanceSource.Export)
+            .SetIf("interruptsSpell", interruptsSpell, ProvenanceSource.Export)
             .SetIf("range", ability?.Range is not null, ProvenanceSource.Export)
             .SetIf("radius", ability?.Radius is not null, ProvenanceSource.Export)
             .Set("charges", ProvenanceSource.Export)
@@ -734,7 +752,8 @@ public static class MergeEngine
             globalCooldown: ability?.GlobalCooldown,
             globalCooldownScalesWithHaste: ability?.GlobalCooldownScalesWithHaste,
             chargeGrant: ChargeGrantFor(inputs, ability, scope, member, addedGaps),
-            castTimeScalesWithHaste: ability?.CastTimeScalesWithHaste == true ? true : null);
+            castTimeScalesWithHaste: ability?.CastTimeScalesWithHaste == true ? true : null,
+            interruptsSpell: interruptsSpell ? true : null);
         var curated = ApplyPatch(new CuratedSpell(scope, member, baseSpell, prov.Build()), delta);
 
         if (!MemberNaming.IsValidIdentifier(curated.Member))
