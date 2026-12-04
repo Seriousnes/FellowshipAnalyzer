@@ -6,10 +6,16 @@ namespace FellowshipAnalyzer.Core.Analysis.Normalizers;
 /// Pre-processes cast and channel events before any module sees them:
 /// <list type="bullet">
 ///   <item>Removes FellowshipLogs <c>fake+activation</c> cast events (redundant with the accompanying begincast).</item>
-///   <item>Converts <c>activation</c>-only cast events (cast-start markers with no begincast) into fabricated <see cref="BeginCastEvent"/>s.</item>
-///   <item>Links <see cref="BeginCastEvent"/> to its completing <see cref="CastEvent"/> via <see cref="BeginCastEvent.CastEvent"/>.</item>
+///   <item>Removes an <c>activation</c> cast event that repeats a completed cast at the same timestamp.</item>
+///   <item>
+///     Links each <see cref="BeginCastEvent"/> to its completing <see cref="CastEvent"/> via
+///     <see cref="BeginCastEvent.CastEvent"/>. The completion is the first non-activation cast of the same
+///     ability by the same source before that source's next <see cref="BeginCastEvent"/>, or its next
+///     <see cref="BeginChannelEvent"/> of another ability. A begincast with no completion is marked
+///     <see cref="BeginCastEvent.IsCancelled"/>. Casts of other abilities in between, instants and auto
+///     attacks alike, neither complete nor cancel it.
+///   </item>
 ///   <item>Links <see cref="EndChannelEvent"/> back to its <see cref="BeginChannelEvent"/> via <see cref="EndChannelEvent.BeginChannel"/>.</item>
-///   <item>Marks <see cref="BeginCastEvent.IsCancelled"/> = true when a cast has no matching completion event.</item>
 ///   <item>
 ///     When a <see cref="CastEvent"/> is immediately followed by a <see cref="BeginChannelEvent"/> for the same
 ///     source and spell GUID (within <see cref="MaxChannelCastWindowMs"/>), establishes the expected
@@ -22,7 +28,7 @@ namespace FellowshipAnalyzer.Core.Analysis.Normalizers;
 ///   </item>
 /// </list>
 /// </summary>
-public sealed class CastLinkNormalizer(Abilities? abilities) : IEventNormalizer
+public sealed class CastLinkNormalizer : IEventNormalizer
 {
     private const int MaxChannelCastWindowMs = 200;
 
@@ -32,25 +38,8 @@ public sealed class CastLinkNormalizer(Abilities? abilities) : IEventNormalizer
     /// <inheritdoc/>
     public List<Event> Normalize(List<Event> events, int playerId)
     {
-        var castableWhileCasting = abilities?.Spellbook()
-            .Where(a => a.CastableWhileCasting)
-            .Select(a => a.PrimarySpell.FSLID)
-            .ToHashSet() ?? [];
-
-        if (abilities is not null)
-        {
-            foreach (var a in abilities.Spellbook())
-            {
-                if (a.CastableWhileCasting && a.AdditionalSpells is not null)
-                    foreach (var spell in a.AdditionalSpells)
-                        castableWhileCasting.Add(spell.FSLID);
-            }
-        }
-
-        var pendingCasts = new Dictionary<(int abilityId, int sourceId), BeginCastEvent>();
+        var pendingCasts = new Dictionary<int, BeginCastEvent>();
         var pendingChannels = new Dictionary<(int abilityId, int sourceId), BeginChannelEvent>();
-
-        var lastBeginCast = new Dictionary<int, BeginCastEvent>();
 
         var pendingChannelCasts = new Dictionary<(int abilityId, int sourceId), (CastEvent Cast, BeginCastEvent? BeginCast, int Timestamp)>();
         var pendingCastForEndChannel = new Dictionary<(int abilityId, int sourceId), CastEvent>();
@@ -81,37 +70,22 @@ public sealed class CastLinkNormalizer(Abilities? abilities) : IEventNormalizer
             switch (e)
             {
                 case BeginCastEvent bc when bc.Ability is not null:
-                    {
-                        var key = (bc.Ability.FSLID, bc.SourceId);
-                        CancelPending(lastBeginCast, bc.SourceId, key, pendingCasts);
-                        pendingCasts[key] = bc;
-                        lastBeginCast[bc.SourceId] = bc;
-                        break;
-                    }
+                    Cancel(pendingCasts, bc.SourceId);
+                    pendingCasts[bc.SourceId] = bc;
+                    break;
 
                 case CastEvent cast when cast.Ability is not null:
                     {
                         var castKey = (cast.Ability.FSLID, cast.SourceId);
 
-                        if (lastBeginCast.TryGetValue(cast.SourceId, out var pending)
-                            && pending.Ability?.FSLID != cast.Ability.FSLID)
-                        {
-                            if (!castableWhileCasting.Contains(cast.Ability.FSLID))
-                            {
-                                pending.IsCancelled = true;
-                                pending.CastEvent = null;
-                                lastBeginCast.Remove(cast.SourceId);
-                                pendingCasts.Remove((pending.Ability!.FSLID, pending.SourceId));
-                            }
-                        }
-
                         BeginCastEvent? linkedBeginCast = null;
-                        if (pendingCasts.TryGetValue(castKey, out var beginCast))
+                        if (!cast.Activation
+                            && pendingCasts.TryGetValue(cast.SourceId, out var beginCast)
+                            && beginCast.Ability.FSLID == cast.Ability.FSLID)
                         {
                             beginCast.CastEvent = cast;
                             linkedBeginCast = beginCast;
-                            pendingCasts.Remove(castKey);
-                            lastBeginCast.Remove(cast.SourceId);
+                            pendingCasts.Remove(cast.SourceId);
                         }
 
                         pendingChannelCasts[castKey] = (cast, linkedBeginCast, cast.Timestamp);
@@ -120,6 +94,10 @@ public sealed class CastLinkNormalizer(Abilities? abilities) : IEventNormalizer
 
                 case BeginChannelEvent beginChannel when beginChannel.Ability is not null:
                     {
+                        if (pendingCasts.TryGetValue(beginChannel.SourceId, out var pendingCast)
+                            && pendingCast.Ability.FSLID != beginChannel.Ability.FSLID)
+                            Cancel(pendingCasts, beginChannel.SourceId);
+
                         var channelKey = (beginChannel.Ability.FSLID, beginChannel.SourceId);
                         pendingChannels[channelKey] = beginChannel;
 
@@ -141,7 +119,7 @@ public sealed class CastLinkNormalizer(Abilities? abilities) : IEventNormalizer
                         beginChannel2.EndChannel = ec;
                         pendingChannels.Remove(ecKey);
                     }
-                    
+
                     if (pendingCastForEndChannel.TryGetValue(ecKey, out var channelCast))
                     {
                         channelCast.Channel = ec;
@@ -151,32 +129,18 @@ public sealed class CastLinkNormalizer(Abilities? abilities) : IEventNormalizer
             }
         }
 
-        foreach (var bc in lastBeginCast.Values)
-        {
-            bc.IsCancelled = true;
-            bc.CastEvent = null;
-        }
+        foreach (var sourceId in pendingCasts.Keys.ToList())
+            Cancel(pendingCasts, sourceId);
 
         return fixedEvents;
     }
 
-    private static void CancelPending(
-        Dictionary<int, BeginCastEvent> lastBeginCast,
-        int sourceId,
-        (int abilityId, int sourceId) newKey,
-        Dictionary<(int, int), BeginCastEvent> pendingCasts)
+    private static void Cancel(Dictionary<int, BeginCastEvent> pendingCasts, int sourceId)
     {
-        if (!lastBeginCast.TryGetValue(sourceId, out var existing))
+        if (!pendingCasts.Remove(sourceId, out var pending))
             return;
 
-        var existingKey = (existing.Ability!.FSLID, existing.SourceId);
-        if (existingKey == newKey)
-            return;
-
-        existing.IsCancelled = true;
-        existing.CastEvent = null;
-        lastBeginCast.Remove(sourceId);
-        pendingCasts.Remove(existingKey);
+        pending.IsCancelled = true;
+        pending.CastEvent = null;
     }
 }
-

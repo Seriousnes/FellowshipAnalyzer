@@ -3,8 +3,8 @@ using FellowshipAnalyzer.Core.Events;
 namespace FellowshipAnalyzer.Core.Analysis;
 
 /// <summary>
-/// Dungeon-lifetime per-ability totals of the player's output: completed casts, damage dealt, and
-/// healing done, keyed by the ability id the log reported. Every figure is tallied twice - once
+/// Dungeon-lifetime per-ability totals of the player's output: completed casts, damage dealt,
+/// healing done, and damage the player's shields absorbed, keyed by the ability id the log reported. Every figure is tallied twice - once
 /// across the whole dungeon and once for the pull it happened in - so the same ability reads
 /// dungeon-wide through <see cref="For(int)"/> or scoped to one encounter through
 /// <see cref="For(int, PullStartEvent)"/>.
@@ -22,7 +22,7 @@ public sealed partial class AbilityTracker : Analyzer
     private readonly List<TrackedAbility> _spells = [];
     private readonly List<PullLedger> _pullLedgers = [];
 
-    /// <summary>Every ability the player cast, damaged, or healed with across the dungeon, in first-use order.</summary>
+    /// <summary>Every ability the player cast, damaged, healed, or shielded with across the dungeon, in first-use order.</summary>
     public List<TrackedAbility> BySpell => _spells;
 
     /// <summary>The dungeon-wide totals for <paramref name="spellId"/>, or <c>null</c> when the player never used it.</summary>
@@ -60,6 +60,14 @@ public sealed partial class AbilityTracker : Analyzer
         if (pull is not null) AddHeal(pull, healEvent);
     }
 
+    [On<AbsorbedEvent>(By = Actor.Player)]
+    private void OnAbsorbed(AbsorbedEvent absorbedEvent)
+    {
+        var (dungeon, pull) = Track(absorbedEvent.Ability);
+        AddAbsorb(dungeon, absorbedEvent);
+        if (pull is not null) AddAbsorb(pull, absorbedEvent);
+    }
+
     private static void AddDamage(TrackedAbility ability, DamageEvent damageEvent)
     {
         ability.DamageHits++;
@@ -79,6 +87,12 @@ public sealed partial class AbilityTracker : Analyzer
 
         ability.CriticalHeals++;
         ability.CriticalHealing += healEvent.Amount;
+    }
+
+    private static void AddAbsorb(TrackedAbility ability, AbsorbedEvent absorbedEvent)
+    {
+        ability.Absorbs++;
+        ability.Absorbed += absorbedEvent.Amount;
     }
 
     private (TrackedAbility Dungeon, TrackedAbility? Pull) Track(Ability ability)
@@ -173,6 +187,12 @@ public sealed class TrackedAbility
 
     /// <summary>Healing the ability lost to overheal.</summary>
     public long Overheal { get; internal set; }
+
+    /// <summary>Hits the ability's shields absorbed.</summary>
+    public int Absorbs { get; internal set; }
+
+    /// <summary>Damage the ability's shields absorbed.</summary>
+    public long Absorbed { get; internal set; }
 
     /// <summary>Damage and heal events combined.</summary>
     public int Hits => DamageHits + Heals;

@@ -44,6 +44,7 @@ public sealed class ConsolidatedSpellRegistryGenerator : IIncrementalGenerator
     private const string GameNamespace = "FellowshipAnalyzer.Core.Game";
     private const int EffectOffset = 1_000_000;
     private const string GenerationKey = "resourceGeneration";
+    private const string UniqueTalentIdKey = "uniqueTalentId";
 
     private static readonly Dictionary<string, (string TypeName, int Offset)> Kinds = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -1448,12 +1449,27 @@ public sealed class ConsolidatedSpellRegistryGenerator : IIncrementalGenerator
                 }
 
                 var id = (int)Math.Round(idNum);
+                int? uniqueTalentId = null;
+                var talentEntry = entry;
+                if (entry.TryGetValue(UniqueTalentIdKey, out var uniqueValue))
+                {
+                    talentEntry = new Dictionary<string, JsonValue>(entry, StringComparer.Ordinal);
+                    talentEntry.Remove(UniqueTalentIdKey);
+                    if (uniqueValue.Number is { } uniqueNum)
+                        uniqueTalentId = (int)Math.Round(uniqueNum);
+                }
+
+                var loggedId = uniqueTalentId ?? id;
+                var initLines = BuildInitLines(spc, scopeLabel, memberName, id, talentEntry, schema);
+                if (uniqueTalentId is { } unique)
+                    initLines.Add("UniqueTalentId = " + unique.ToString(CultureInfo.InvariantCulture));
+
                 members.Add(new EmitMember(
                     talentKind.TypeName,
                     memberName,
-                    talentKind.Offset + id,
-                    BuildInitLines(spc, scopeLabel, memberName, id, entry, schema)));
-                constants.Add(new TalentConstant(memberName, id));
+                    talentKind.Offset + loggedId,
+                    initLines));
+                constants.Add(new TalentConstant(memberName, loggedId));
             }
 
             if (members.Count == 0)
@@ -1501,14 +1517,14 @@ public sealed class ConsolidatedSpellRegistryGenerator : IIncrementalGenerator
         sb.AppendLine("namespace " + SpellsNamespace + ";");
         sb.AppendLine();
         sb.AppendLine("/// <summary>");
-        sb.AppendLine("/// Compile-time native talent ids for <see cref=\"global::" + SpellsNamespace + "." + hero + ".Talents\"/>,");
+        sb.AppendLine("/// Compile-time native talent ids the combat log writes for <see cref=\"global::" + SpellsNamespace + "." + hero + ".Talents\"/>,");
         sb.AppendLine("/// generated so <c>[RequiresTalent(...)]</c> can reference talents as constants.");
         sb.AppendLine("/// </summary>");
         sb.AppendLine("public static class " + className);
         sb.AppendLine("{");
         foreach (var constant in constants)
         {
-            sb.AppendLine("    /// <summary>Native talent id of <c>" + constant.Name + "</c>.</summary>");
+            sb.AppendLine("    /// <summary>Native talent id the combat log writes for <c>" + constant.Name + "</c>.</summary>");
             sb.AppendLine("    public const int " + constant.Name + " = " +
                           constant.Id.ToString(CultureInfo.InvariantCulture) + ";");
         }

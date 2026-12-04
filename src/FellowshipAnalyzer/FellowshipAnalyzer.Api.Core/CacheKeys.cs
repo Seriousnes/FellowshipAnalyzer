@@ -9,6 +9,10 @@ internal static class CacheKeys
 
     public static string Character(int characterId) => $"character:{characterId}";
 
+    public const string Seasons = "seasons";
+
+    public const string BlobSeasons = "seasons";
+
     public static string Events(string reportCode, int playerId, int dungeonId)
     {
         return $"events:{reportCode.Trim()}:{dungeonId}:{playerId}";
@@ -23,7 +27,7 @@ internal static class CacheKeys
         => $"character/{characterId}";
 
     public static string BlobEvents(string reportCode, int playerId, int dungeonId)
-        => $"events/{reportCode.Trim()}/{dungeonId}/{playerId}";
+        => $"events/v2/{reportCode.Trim()}/{dungeonId}/{playerId}";
 
     public static string BlobDeaths(string reportCode, int dungeonId)
         => $"deaths/{reportCode.Trim()}/{dungeonId}";

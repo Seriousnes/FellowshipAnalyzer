@@ -1,4 +1,7 @@
+using FellowshipAnalyzer.Core.Common.Spells;
 using FellowshipAnalyzer.SpellData;
+using FellowshipAnalyzer.SpellData.Model;
+using FellowshipAnalyzer.SpellData.Sources;
 
 using Shouldly;
 
@@ -28,12 +31,64 @@ public class TalentTests
     }
 
     [Fact]
-    public void Run_TakesMacabreStratagemsIdFromTheExport()
+    public void Run_TakesMacabreStratagemsIdFromTheExportAndItsLoggedIdFromTheOverride()
     {
         var result = MergeEngine.Run(MergeInputs.Load());
 
-        var talent = result.Talents.Single(t => t.Scope == "mara" && t.Member == "MacabreStratagem");
-        talent.Spell.Id.ShouldBe(8);
+        var talent = result.Talents.Single(t => t.Scope == "mara" && t.Member == "MacabreStratagem").Spell
+            .ShouldBeOfType<Talent>();
+        talent.Id.ShouldBe(8);
+        talent.UniqueTalentId.ShouldBe(10000);
+        talent.FSLID.Value.ShouldBe(2010000);
+    }
+
+    [Fact]
+    public void Run_GivesNoOtherTalentAUniqueTalentId()
+    {
+        var result = MergeEngine.Run(MergeInputs.Load());
+
+        result.Talents
+            .Where(t => !(t.Scope == "mara" && t.Member == "MacabreStratagem"))
+            .ShouldAllBe(t => ((Talent)t.Spell).UniqueTalentId == null);
+    }
+
+    [Fact]
+    public void Run_ReportsATalentsOverrideForAMemberTheExportSlotsNoTalentFor()
+    {
+        var inputs = MergeInputs.Load() with
+        {
+            Overrides = OverridesSource.FromInline("""{ "talents": { "mara": { "NoSuchTalent": { "uniqueTalentId": 1 } } } }"""),
+        };
+
+        var result = MergeEngine.Run(inputs);
+
+        result.Gaps.ShouldContain(new Gap("mara", "NoSuchTalent", GapKind.UnslottedTalentOverride));
+    }
+
+    [Fact]
+    public void Run_ReadsTheTalentsSectionAsNoSpellScope()
+    {
+        var inputs = MergeInputs.Load() with
+        {
+            Overrides = OverridesSource.FromInline("""{ "talents": { "mara": { "MacabreStratagem": { "uniqueTalentId": 10000 } } } }"""),
+        };
+
+        var result = MergeEngine.Run(inputs);
+
+        inputs.Overrides.ByScopeAndMember.ShouldNotContainKey("talents");
+        result.Gaps.ShouldNotContain(g => g.Scope == "talents");
+        result.Spells.ShouldNotContain(s => s.Scope == "talents");
+        result.Gaps.ShouldNotContain(g => g.Kind == GapKind.UnslottedTalentOverride);
+    }
+
+    [Fact]
+    public void Deserialize_RoundTripsUniqueTalentId()
+    {
+        var original = MergeEngine.Run(MergeInputs.Load());
+        var restored = SpellDbWriter.Deserialize(SpellDbWriter.Serialize(original));
+
+        restored.Talents.Single(t => t.Scope == "mara" && t.Member == "MacabreStratagem").Spell
+            .ShouldBeOfType<Talent>().UniqueTalentId.ShouldBe(10000);
     }
 
     [Fact]

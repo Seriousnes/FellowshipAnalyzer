@@ -1,0 +1,25 @@
+@using FellowshipAnalyzer.Core.FellowshipLogs
+
+<section class="season-notice">
+    <div class="season-notice-icon" aria-hidden="true"><Glyph Name="calendar-off" /></div>
+    <h2 class="season-notice-title">@Title</h2>
+    <p class="season-notice-body">Fellowship Analyzer analyzes dungeons from @Current.Name only.</p>
+</section>
+
+@code {
+    /// <summary>The current season. The body names it.</summary>
+    [Parameter, EditorRequired] public Season Current { get; set; } = null!;
+
+    /// <summary>
+    /// The dungeon from another season. Without it, the title states that the report has no dungeon from
+    /// <see cref="Current"/>.
+    /// </summary>
+    [Parameter] public DungeonSeason? Dungeon { get; set; }
+
+    private string Title => Dungeon switch
+    {
+        { Season: { } season } => $"{Dungeon.Dungeon.Name} is from {season.Name}",
+        not null => $"{Dungeon.Dungeon.Name} is in no Fellowship Logs season",
+        null => $"This report has no dungeon from {Current.Name}",
+    };
+}

@@ -1,4 +1,3 @@
-using FellowshipAnalyzer.Core.Analysis.Normalizers;
 using FellowshipAnalyzer.Core.Common.Spells;
 using FellowshipAnalyzer.Core.UI;
 
@@ -154,13 +153,6 @@ public sealed record SpellbookAbility
     /// can be cast. Used by the timeline to shade "castable" windows.
     /// </summary>
     public int? TimelineCastableBuff { get; init; }
-
-    /// <summary>
-    /// When true, casting this ability does not interrupt or cancel another in-progress
-    /// cast (e.g. Ice Blitz, which can be used mid-cast without cancelling it).
-    /// Used by <see cref="CastLinkNormalizer"/> to avoid false-positive cancelled cast detection.
-    /// </summary>
-    public bool CastableWhileCasting { get; init; }
 
     /// <summary>
     /// The buff this ability grants itself whose removal from the player starts the recharge. Set it for

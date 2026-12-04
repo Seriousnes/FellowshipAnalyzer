@@ -1,0 +1,38 @@
+@use 'tokens' as t;
+
+.season-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.85rem;
+    padding: 2.5rem 1.5rem 2.75rem;
+    margin: 1.25rem 0;
+    background: var(--fa-bg-card);
+    border: 1px solid var(--fa-border-card);
+    border-radius: var(--fa-radius-lg);
+    box-shadow: var(--fa-shadow-card);
+}
+
+.season-notice-icon {
+    font-size: 2.4rem;
+    line-height: 1;
+    color: var(--fa-gold);
+    filter: drop-shadow(0 2px 6px t.tint(var(--fa-gold), t.$fa-tint-muted));
+}
+
+.season-notice-title {
+    font-family: var(--fa-font-heading);
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--fa-text);
+}
+
+.season-notice-body {
+    max-width: 46ch;
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--fa-text-muted);
+}

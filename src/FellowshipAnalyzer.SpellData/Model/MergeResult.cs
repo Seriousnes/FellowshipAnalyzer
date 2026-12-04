@@ -24,6 +24,8 @@ public enum GapKind
     UnresolvedChargeGrant,
     /// <summary>Two tuning rows of one member share a generated identifier, or a row's identifier equals its member name.</summary>
     TuningNameCollision,
+    /// <summary>A talents override names a hero scope or talent member the export slots no talent for.</summary>
+    UnslottedTalentOverride,
 }
 
 /// <summary>

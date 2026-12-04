@@ -9,7 +9,14 @@
     public static readonly List<ChangelogEntry> Entries =
     [
         Change(new(2026, 12, 3), @<text>A resource change now follows every event of its timestamp, so a hit is measured against the resources held before it.</text>, Seriousnes),
-        Change(new(2026, 11, 25), @<text><SpellLink Spell="FellowshipAnalyzer.Core.Common.Items.Items.GloriousPurpose" /> lasts until the log removes it, or to the end of the dungeon when the log has no removal.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>Dungeons from an earlier Fellowship Logs season no longer load. A report lists the dungeons of the current season only.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>A shared Interrupt section rates your interrupt casts by the share that interrupted a spell.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>Buff and debuff events state the ability that applied them. Damage-over-time uptime counts an effect with several instances on one target as active until its last instance is removed.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>Every hero's guide now ends with a Downtime section. It has Ability Uptime for each pull, Healing Uptime for healers, and a timeline of each pull's casts and gaps.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>A cast begun again before it completes is now cancelled, and an instant or auto attack during a cast no longer cancels it.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>Weapon and relic abilities with a global cooldown, such as <SpellLink Spell="FellowshipAnalyzer.Core.Common.Items.Items.FatedStrike" /> and <SpellLink Spell="FellowshipAnalyzer.Core.Common.Items.Items.Revive" />, now start it for every hero.</text>, Seriousnes),
+        Change(new(2026, 12, 3), @<text>A log with a cast of ability id 0 is now analyzed.</text>, Seriousnes),
+        Change(new(2026, 11, 25),@<text><SpellLink Spell="FellowshipAnalyzer.Core.Common.Items.Items.GloriousPurpose" /> lasts until the log removes it, or to the end of the dungeon when the log has no removal.</text>, Seriousnes),
         Change(new(2026, 11, 23), @<text>Every hero's global cooldowns now come from the game data.</text>, Seriousnes),
         Change(new(2026, 11, 23), @<text>Haste buffs, <SpellLink Spell="FellowshipAnalyzer.Core.Common.Items.Items.Chronoshift" />, <SpellLink Spell="FellowshipAnalyzer.Core.Common.Items.Items.GloriousPurpose" />, The Monarch and gem cooldown bonuses now take their values from the game data.</text>, Seriousnes),
         Change(new(2026, 11, 23), @<text>Cooldown tracking keeps the exact progress of each recharge through every Haste and Cooldown Recovery change, and through the time between pulls. A recharge's length is set when the first charge is spent, and a cast the tracker did not expect resets the recharge to that cast.</text>, Seriousnes),
