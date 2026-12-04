@@ -61,6 +61,14 @@ public sealed class VigourSpellbookTests
     }
 
     [Fact]
+    public void RemoveMagicStartsItsCooldownOnADispel()
+    {
+        new VigourAbilities().Spellbook()
+            .Single(entry => entry.PrimarySpell.FSLID == Spells.RemoveMagic.FSLID)
+            .CooldownStartsOnDispel.ShouldBeTrue();
+    }
+
+    [Fact]
     public void RadiantBlastAndCircleOfLightScaleTheirCooldownByCooldownReductionHasteAndCooldownRecovery()
     {
         var scaling = new CooldownScaling { DurationCooldownReduction = true, DurationHaste = true, TimeRateCooldownRecovery = true };

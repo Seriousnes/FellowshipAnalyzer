@@ -43,6 +43,14 @@ public sealed class SylvieSpellbookTests
     }
 
     [Fact]
+    public void CureAilmentStartsItsCooldownOnADispel()
+    {
+        var spellbook = new SylvieAbilities().Spellbook().ToList();
+
+        Entry(spellbook, Spells.CureAilment).CooldownStartsOnDispel.ShouldBeTrue();
+    }
+
+    [Fact]
     public void EveryGlobalCooldownSpellHasFifteenHundredMillisecondsScaledByHaste()
     {
         var spells = new[]

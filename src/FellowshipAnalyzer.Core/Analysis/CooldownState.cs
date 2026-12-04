@@ -126,7 +126,13 @@ public sealed class CooldownState
     /// <param name="rechargeLength">Cooldown milliseconds of one full recharge.</param>
     /// <param name="rate">Recovery rate from <paramref name="now"/>.</param>
     /// <param name="hold">Pauses progress until <see cref="Release"/>.</param>
-    public bool Spend(int now, double rechargeLength, double rate, bool hold = false)
+    /// <param name="startedAt">
+    /// Real millisecond the recharge started, at or before <paramref name="now"/>. A spend from
+    /// <see cref="MaxCharges"/> charges takes <c>(now - startedAt) * rate</c> off the progress and sets
+    /// <see cref="OverallStart"/> and <see cref="ChargeStart"/> to it, so the charge returns at
+    /// <c>startedAt + rechargeLength / rate</c>. Null starts the recharge at <paramref name="now"/>.
+    /// </param>
+    public bool Spend(int now, double rechargeLength, double rate, bool hold = false, int? startedAt = null)
     {
         Advance(now);
         if (Charges <= 0)
@@ -138,11 +144,12 @@ public sealed class CooldownState
         Charges--;
         if (wasFull)
         {
+            var start = Math.Min(startedAt ?? now, now);
             RechargeLength = rechargeLength;
-            ProgressLeft = rechargeLength;
+            ProgressLeft = Math.Max(0, rechargeLength - (now - start) * rate);
             Rate = rate;
-            OverallStart = now;
-            ChargeStart = now;
+            OverallStart = start;
+            ChargeStart = start;
             Held = hold;
         }
 

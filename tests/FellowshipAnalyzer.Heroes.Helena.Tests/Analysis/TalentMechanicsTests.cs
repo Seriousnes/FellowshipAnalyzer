@@ -417,6 +417,77 @@ public sealed class TalentMechanicsTests
     }
 
     [Fact]
+    public async Task MasterOfWar_TakesTwoTenthsOfASecondOffGrandMeleeForEveryBlock()
+    {
+        const int blocks = 3;
+        var checkAt = PullStart + 5_000;
+        var parser = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            Cast(PullStart + 1_000, Spells.GrandMelee),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Block),
+            DamageTaken(PullStart + 2_100, 100, 100, 0, hitType: HitType.Block),
+            DamageTaken(PullStart + 2_200, 100, 100, 0, hitType: HitType.Block));
+        var baseline = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            Cast(PullStart + 1_000, Spells.GrandMelee));
+
+        var analyzer = parser.GetModule<MasterOfWarAnalyzer>().ShouldNotBeNull();
+        var reduction = blocks * MasterOfWarAnalyzer.GrandMeleeReductionMs;
+
+        MasterOfWarAnalyzer.GrandMeleeReductionMs.ShouldBe(200);
+        analyzer.Blocks.ShouldBe(blocks);
+        analyzer.CooldownReduction.Total.ShouldBe(reduction);
+        analyzer.CooldownReduction.Effective.ShouldBe(reduction);
+        parser.GetModule<SpellUsable>().ShouldNotBeNull().CooldownRemaining(Spells.GrandMelee.FSLID, checkAt)
+            .ShouldBe(baseline.GetModule<SpellUsable>().ShouldNotBeNull()
+                .CooldownRemaining(Spells.GrandMelee.FSLID, checkAt) - reduction);
+    }
+
+    [Fact]
+    public async Task MasterOfWar_IgnoresAHitThatWasNotBlocked()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            Cast(PullStart + 1_000, Spells.GrandMelee),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Normal));
+
+        var analyzer = parser.GetModule<MasterOfWarAnalyzer>().ShouldNotBeNull();
+
+        analyzer.Blocks.ShouldBe(0);
+        analyzer.CooldownReduction.Total.ShouldBe(0);
+        analyzer.CooldownReduction.Effective.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task MasterOfWar_CountsABlockWhileGrandMeleeIsAvailableAsUnused()
+    {
+        var parser = await AnalyzeWithTalents(
+            [Talents.MasterOfWar],
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Block));
+
+        var analyzer = parser.GetModule<MasterOfWarAnalyzer>().ShouldNotBeNull();
+
+        analyzer.Blocks.ShouldBe(1);
+        analyzer.CooldownReduction.Total.ShouldBe(MasterOfWarAnalyzer.GrandMeleeReductionMs);
+        analyzer.CooldownReduction.Effective.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task MasterOfWar_IsAbsentForABuildThatDidNotTakeIt()
+    {
+        var checkAt = PullStart + 5_000;
+        var parser = await Analyze(
+            Cast(PullStart + 1_000, Spells.GrandMelee),
+            DamageTaken(PullStart + 2_000, 100, 100, 0, hitType: HitType.Block));
+        var baseline = await Analyze(Cast(PullStart + 1_000, Spells.GrandMelee));
+
+        parser.GetModule<MasterOfWarAnalyzer>().ShouldBeNull();
+        parser.GetModule<SpellUsable>().ShouldNotBeNull().CooldownRemaining(Spells.GrandMelee.FSLID, checkAt)
+            .ShouldBe(baseline.GetModule<SpellUsable>().ShouldNotBeNull()
+                .CooldownRemaining(Spells.GrandMelee.FSLID, checkAt));
+    }
+
+    [Fact]
     public async Task MartialCommand_RaisesSpiritForTheWholeDungeon()
     {
         var parser = await AnalyzeWithTalents([Talents.MartialCommand]);
