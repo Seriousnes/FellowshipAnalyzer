@@ -9,6 +9,8 @@ namespace FellowshipAnalyzer.Heroes.Xavian.Analysis;
 [AddAnalyzer<SolarShieldAnalyzer>]
 [AddAnalyzer<OmegaReprievalAnalyzer>]
 [AddAnalyzer<InvictusAnalyzer>]
+[AddAnalyzer<GoldenHourAnalyzer>]
+[AddAnalyzer<RisingSunAnalyzer>]
 [AddModule<Modules.Abilities>]
 [AddModule<XavianAuras>]
 public sealed partial class XavianCombatLogParser : CombatLogParser

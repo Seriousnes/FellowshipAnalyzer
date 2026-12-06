@@ -87,13 +87,186 @@ public sealed class ToughnessTrackerTests
     public async Task ABlockTakenAtMaximumToughness_CountsAsOvercap()
     {
         var tracker = await Analyze(
-            DamageTaken(PullStart + 1_000, 0, 10_000, 9_000, blocked: 1_000, hitType: HitType.Block, toughness: 1_000),
-            DamageTaken(PullStart + 2_000, 0, 10_000, 9_000, blocked: 1_000, hitType: HitType.Block, toughness: 500));
+            EnemyCast(PullStart + 500, 1_000),
+            Block(PullStart + 1_000),
+            EnemyCast(PullStart + 1_500, 500),
+            Block(PullStart + 2_000));
 
         tracker.Blocks.ShouldBe(2);
         tracker.OvercappedBlocks.ShouldBe(1);
         tracker.OvercappedBlockShare.ShouldBe(0.5);
     }
+
+    [Fact]
+    public async Task ABlockAtMaximumInItsOwnResources_AfterALowerEarlierSample_CountsAsOvercap()
+    {
+        var tracker = await Analyze(
+            EnemyCast(PullStart + 1_000, 500),
+            Block(PullStart + 2_000, toughness: 1_000));
+
+        tracker.Blocks.ShouldBe(1);
+        tracker.OvercappedBlocks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ABlockBelowMaximumInItsOwnResources_AfterAnEarlierSampleAtMaximum_CountsAsOvercap()
+    {
+        var tracker = await Analyze(
+            EnemyCast(PullStart + 1_000, 1_000),
+            Block(PullStart + 2_000, toughness: 500));
+
+        tracker.Blocks.ShouldBe(1);
+        tracker.OvercappedBlocks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ABlockWithNoToughnessOfItsOwn_AfterASampleAtMaximum_CountsAsOvercap()
+    {
+        var tracker = await Analyze(
+            EnemyCast(PullStart + 1_000, 1_000),
+            Block(PullStart + 2_000));
+
+        tracker.Blocks.ShouldBe(1);
+        tracker.OvercappedBlocks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ABlockWithNoEarlierSample_ReadsItsOwnToughness()
+    {
+        var tracker = await Analyze(Block(PullStart + 1_000, toughness: 1_000));
+
+        tracker.Blocks.ShouldBe(1);
+        tracker.OvercappedBlocks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ABlockWithNoToughnessOfItsOwnAndNoEarlierSample_IsNotCounted()
+    {
+        var tracker = await Analyze(Block(PullStart + 1_000));
+
+        tracker.Blocks.ShouldBe(0);
+        tracker.OvercappedBlocks.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AHitAndAnEnemyCastAtTheSameTimestamp_MitigateInTheBandOfTheEarlierSample(bool castFirst)
+    {
+        var hit = PhysicalHit(PullStart + 2_000, 1_000);
+        var cast = EnemyCast(PullStart + 2_000, 100);
+
+        var tracker = await Analyze(
+            [EnemyCast(PullStart + 1_000, 1_000), .. castFirst ? new Event[] { cast, hit } : [hit, cast]]);
+
+        tracker.MitigationBetween(PullStart, PullEnd).Mitigated.ShouldBe(MitigatedAt(tracker, 1.0, 1_000), Tolerance);
+        MitigatedAt(tracker, 1.0, 1_000).ShouldNotBe(MitigatedAt(tracker, 0.1, 1_000));
+    }
+
+    [Fact]
+    public async Task AHitWithALowerToughnessOfItsOwn_ReadsTheEarlierSample()
+    {
+        var hit = PhysicalHit(PullStart + 2_000, 1_000, toughness: 100);
+
+        var tracker = await Analyze(EnemyCast(PullStart + 1_000, 1_000), hit);
+
+        tracker.BandAt(hit).ShouldBe(ToughnessBands.For(1.0));
+        tracker.ShareAt(hit).ShouldBe(1.0);
+        tracker.MitigationBetween(PullStart, PullEnd).Mitigated.ShouldBe(MitigatedAt(tracker, 1.0, 1_000), Tolerance);
+    }
+
+    [Fact]
+    public async Task AHitWithToughnessOfItsOwn_CountsInAWindowThatStartsAfterTheHigherEarlierSample()
+    {
+        var tracker = await Analyze(
+            EnemyCast(PullStart + 1_000, 1_000),
+            PhysicalHit(PullStart + 2_000, 1_000, toughness: 100));
+
+        var mitigation = tracker.MitigationBetween(PullStart + 1_500, PullEnd);
+        mitigation.Hits.ShouldBe(1);
+        mitigation.Mitigated.ShouldBe(MitigatedAt(tracker, 1.0, 1_000), Tolerance);
+    }
+
+    [Fact]
+    public async Task AHitWithAHigherToughnessOfItsOwn_ReadsItsOwnToughness()
+    {
+        var hit = PhysicalHit(PullStart + 2_000, 1_000, toughness: 1_000);
+
+        var tracker = await Analyze(EnemyCast(PullStart + 1_000, 100), hit);
+
+        tracker.BandAt(hit).ShouldBe(ToughnessBands.For(1.0));
+        tracker.ShareAt(hit).ShouldBe(1.0);
+        tracker.MitigationBetween(PullStart, PullEnd).Mitigated.ShouldBe(MitigatedAt(tracker, 1.0, 1_000), Tolerance);
+        MitigatedAt(tracker, 1.0, 1_000).ShouldNotBe(MitigatedAt(tracker, 0.1, 1_000));
+    }
+
+    [Fact]
+    public async Task AHitWithToughnessOfItsOwnAndNoEarlierSample_ReadsItsOwnToughness()
+    {
+        var hit = PhysicalHit(PullStart + 2_000, 1_000, toughness: 600);
+
+        var tracker = await Analyze(hit);
+
+        tracker.BandAt(hit).ShouldBe(ToughnessBands.For(0.6));
+        tracker.ShareAt(hit).ShouldBe(0.6);
+
+        var mitigation = tracker.MitigationBetween(PullStart, PullEnd);
+        mitigation.Hits.ShouldBe(1);
+        mitigation.Mitigated.ShouldBe(MitigatedAt(tracker, 0.6, 1_000), Tolerance);
+    }
+
+    [Fact]
+    public async Task ABlockedHitWithAHigherToughnessOfItsOwn_ReadsItsOwnToughness()
+    {
+        var hit = PhysicalHit(PullStart + 2_000, 600, blocked: 400, hitType: HitType.Block, toughness: 1_000);
+
+        var tracker = await Analyze(EnemyCast(PullStart + 1_000, 100), hit);
+
+        tracker.BandAt(hit).ShouldBe(ToughnessBands.For(1.0));
+        tracker.ShareAt(hit).ShouldBe(1.0);
+        tracker.MitigationBetween(PullStart, PullEnd).Mitigated.ShouldBe(MitigatedAt(tracker, 1.0, 1_000), Tolerance);
+    }
+
+    [Fact]
+    public async Task AHitWithNoToughnessOfItsOwnAndNoEarlierSample_IsNotMitigated()
+    {
+        var hit = PhysicalHit(PullStart + 2_000, 1_000);
+
+        var tracker = await Analyze(hit, EnemyCast(PullStart + 3_000, 1_000));
+
+        tracker.BandAt(hit).ShouldBe(ToughnessBand.Depleted);
+        tracker.ShareAt(hit).ShouldBeNull();
+        tracker.MitigationBetween(PullStart, PullEnd).Hits.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(0.0, ToughnessBand.Depleted, 0.0)]
+    [InlineData(0.0009, ToughnessBand.Depleted, 0.0)]
+    [InlineData(0.001, ToughnessBand.Level1, 0.05)]
+    [InlineData(0.2499, ToughnessBand.Level1, 0.05)]
+    [InlineData(0.25, ToughnessBand.Level2, 0.15)]
+    [InlineData(0.4999, ToughnessBand.Level2, 0.15)]
+    [InlineData(0.5, ToughnessBand.Level3, 0.25)]
+    [InlineData(0.7499, ToughnessBand.Level3, 0.25)]
+    [InlineData(0.75, ToughnessBand.Level4, 0.35)]
+    [InlineData(1.0, ToughnessBand.Level4, 0.35)]
+    public void AShareOfMaximum_FallsInItsBandAndTakesThatBandsReduction(
+        double share, ToughnessBand band, double reduction)
+    {
+        ToughnessBands.For(share).ShouldBe(band);
+        ToughnessBands.DamageReduction(band).ShouldBe(reduction, 1e-9);
+    }
+
+    private const double Tolerance = 0.001;
+
+    private static double MitigatedAt(ToughnessTracker tracker, double share, long amount)
+    {
+        var reduction = tracker.DamageReductionIn(ToughnessBands.For(share));
+        return amount / (1 - reduction) * reduction;
+    }
+
+    private static DamageEvent Block(int timestamp, int? toughness = null) =>
+        DamageTaken(timestamp, 0, 10_000, 9_000, blocked: 1_000, hitType: HitType.Block, toughness: toughness);
 
     [Fact]
     public async Task ANonBlockHitAtMaximumToughness_IsNotABlockOvercap()

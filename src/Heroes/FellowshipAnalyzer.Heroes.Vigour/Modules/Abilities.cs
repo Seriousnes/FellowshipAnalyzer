@@ -85,6 +85,7 @@ public class Abilities : CoreAbilities
             PrimarySpell = Spells.RemoveMagic,
             AdditionalSpells = [Spells.RemoveMagicDispel],
             Category = SpellCategory.Utility,
+            CooldownStartsOnDispel = true,
         },
         new()
         {

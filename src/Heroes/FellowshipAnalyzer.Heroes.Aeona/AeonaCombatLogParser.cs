@@ -3,7 +3,6 @@ using FellowshipAnalyzer.Core.Analysis;
 namespace FellowshipAnalyzer.Heroes.Aeona.Analysis;
 
 [HeroAnalyzer(HeroName.Aeona)]
-[AddNormalizer<Normalizers.AeonaEventLinkNormalizer>]
 [AddNormalizer<Normalizers.HitLinkNormalizer>]
 [AddModule<Modules.Abilities>]
 [AddModule<Modules.AeonaBuild>]

@@ -38,6 +38,14 @@ public sealed class AeonaSpellbookTests
     }
 
     [Fact]
+    public void RevertMagicStartsItsCooldownOnADispel()
+    {
+        new AeonaAbilities().Spellbook()
+            .Single(e => e.PrimarySpell.FSLID == Spells.RevertMagic.FSLID)
+            .CooldownStartsOnDispel.ShouldBeTrue();
+    }
+
+    [Fact]
     public void Registry_NamesTheEffectsTheLogWritesForConvergingTimelinesAndAuraOfDeferredFate()
     {
         Spells.ConvergingTimelines.Id.ShouldBe(3266);

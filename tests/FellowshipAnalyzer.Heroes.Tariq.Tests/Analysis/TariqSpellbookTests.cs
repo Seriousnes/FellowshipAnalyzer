@@ -43,6 +43,20 @@ public sealed class TariqSpellbookTests
         TariqSpells.WildSwing.Cooldown.ShouldBeNull();
     }
 
+    [Fact]
+    public void SkullCrusherAndHammerStorm_HaveNoCooldownOfTheirOwn()
+    {
+        foreach (var spell in new[] { TariqSpells.SkullCrusher, TariqSpells.HammerStorm })
+        {
+            spell.Cooldown.ShouldBeNull(spell.Name);
+            spell.GlobalCooldown.ShouldNotBeNull(spell.Name);
+            spell.GlobalCooldownScalesWithHaste.ShouldBe(true, spell.Name);
+        }
+
+        TariqSpells.SkullCrusher.GlobalCooldown.GetValueOrDefault()
+            .ShouldBeLessThan(TariqSpells.HammerStorm.GlobalCooldown.GetValueOrDefault());
+    }
+
     /// <summary>
     /// Sledgehammer is the talent splash on Skull Crusher with its own ability id, so it
     /// only reaches the spellbook through Skull Crusher's additional spells. It is absent from Tariq's

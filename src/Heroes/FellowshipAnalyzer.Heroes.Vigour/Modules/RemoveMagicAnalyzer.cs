@@ -6,7 +6,7 @@ namespace FellowshipAnalyzer.Heroes.Vigour.Modules;
 
 public sealed partial class RemoveMagicAnalyzer : Analyzer
 {
-    public const int DispelGraceMs = 50;
+    public const int DispelGraceMs = SpellUsable.DispelWindowMs;
 
     private int? _pending;
 
