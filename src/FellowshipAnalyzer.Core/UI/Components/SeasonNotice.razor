@@ -3,23 +3,32 @@
 <section class="season-notice">
     <div class="season-notice-icon" aria-hidden="true"><Glyph Name="calendar-off" /></div>
     <h2 class="season-notice-title">@Title</h2>
-    <p class="season-notice-body">Fellowship Analyzer analyzes dungeons from @Current.Name only.</p>
+    <p class="season-notice-body">@Body</p>
 </section>
 
 @code {
-    /// <summary>The current season. The body names it.</summary>
-    [Parameter, EditorRequired] public Season Current { get; set; } = null!;
-
     /// <summary>
-    /// The dungeon from another season. Without it, the title states that the report has no dungeon from
-    /// <see cref="Current"/>.
+    /// The dungeon from a season other than the one its hero's analysis supports. The title names the dungeon's
+    /// season and the body names the hero's.
     /// </summary>
     [Parameter] public DungeonSeason? Dungeon { get; set; }
 
+    /// <summary>
+    /// Every season a hero's analysis supports. Without <see cref="Dungeon"/>, the title states that the report has
+    /// no dungeon from them.
+    /// </summary>
+    [Parameter] public List<Season> Supported { get; set; } = [];
+
+    private string SupportedNames => string.Join(" or ", Supported.Select(season => season.GetDescription()));
+
     private string Title => Dungeon switch
     {
-        { Season: { } season } => $"{Dungeon.Dungeon.Name} is from {season.Name}",
+        { Dungeon.Season: { } season } => $"{Dungeon.Dungeon.Name} is from {season.GetDescription()}",
         not null => $"{Dungeon.Dungeon.Name} is in no Fellowship Logs season",
-        null => $"This report has no dungeon from {Current.Name}",
+        null => $"This report has no dungeon from {SupportedNames}",
     };
+
+    private string Body => Dungeon is not null
+        ? $"Fellowship Analyzer analyzes {Dungeon.Hero} in dungeons from {Dungeon.Supported.GetDescription()} only."
+        : $"Fellowship Analyzer analyzes dungeons from {SupportedNames} only.";
 }

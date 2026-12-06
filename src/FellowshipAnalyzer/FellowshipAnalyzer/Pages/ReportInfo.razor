@@ -8,6 +8,7 @@
 @using FellowshipAnalyzer.Services
 @inject FellowshipLogsApiClient FellowshipLogs
 @inject ReportNavigationState NavState
+@inject IHeroConfigCatalog HeroConfigs
 @inject NavigationManager Navigation
 
 <PageTitle>@(!string.IsNullOrWhiteSpace(_report?.Title) ? _report.Title : "Fellowship Analyzer")</PageTitle>
@@ -28,14 +29,14 @@
     }
     else if (_report is not null && _dungeons.Count == 0)
     {
-        <SeasonNotice Current="@_report.CurrentSeason" />
+        <SeasonNotice Supported="@_supportedSeasons" />
     }
     else if (_report is not null)
     {
         var unlisted = _report.Dungeons.Count - _dungeons.Count;
         @if (unlisted > 0)
         {
-            <section class="status-panel season-note">@UnlistedDungeonsNote(unlisted, _report.CurrentSeason)</section>
+            <section class="status-panel season-note">@UnlistedDungeonsNote(unlisted)</section>
         }
         <section class="dungeons-section">
             <ButtonGroup TValue="bool" Options="_viewOptions" @bind-Value="ByPlayer" />
@@ -184,6 +185,7 @@
 
     private CoreReportInfo? _report;
     private List<ReportDungeon> _dungeons = [];
+    private List<Season> _supportedSeasons = [];
     private bool _isLoading = true;
     private string? _error;
     private int? _expandedDungeonId;
@@ -215,7 +217,7 @@
         if (!NavState.TryGet(ReportCode, out _report) || _report is null)
             return;
 
-        ListCurrentSeasonDungeons();
+        ListSupportedSeasonDungeons();
         SetInitialExpandedDungeon();
         _isLoading = false;
     }
@@ -228,7 +230,7 @@
         {
             _report = (await FellowshipLogs.GetAnalysisPreloadAsync(ReportCode)).ReportInfo;
             NavState.Set(ReportCode, _report);
-            ListCurrentSeasonDungeons();
+            ListSupportedSeasonDungeons();
             SetInitialExpandedDungeon();
         }
         catch (Exception exception)
@@ -291,22 +293,19 @@
             _expandedDungeonId = dungeonId;
     }
 
-    private void ListCurrentSeasonDungeons()
+    private void ListSupportedSeasonDungeons()
     {
-        try
-        {
-            _dungeons = _report!.CurrentSeasonDungeons();
-        }
-        catch (InvalidOperationException exception)
-        {
-            _error = exception.Message;
-        }
+        _supportedSeasons = HeroConfigs.SupportedSeasons;
+        _dungeons = _report!.DungeonsFrom(_supportedSeasons);
     }
 
-    private static string UnlistedDungeonsNote(int unlisted, Season current) =>
-        unlisted == 1
-            ? $"1 dungeon is not from {current.Name} and is not listed. Fellowship Analyzer analyzes dungeons from {current.Name} only."
-            : $"{unlisted} dungeons are not from {current.Name} and are not listed. Fellowship Analyzer analyzes dungeons from {current.Name} only.";
+    private string UnlistedDungeonsNote(int unlisted)
+    {
+        var names = string.Join(" or ", _supportedSeasons.Select(season => season.GetDescription()));
+        return unlisted == 1
+            ? $"1 dungeon is not from {names} and is not listed. Fellowship Analyzer analyzes dungeons from {names} only."
+            : $"{unlisted} dungeons are not from {names} and are not listed. Fellowship Analyzer analyzes dungeons from {names} only.";
+    }
 
     private static string FirstLetter(string value) =>
         value.Length > 0 ? value[0].ToString() : "?";

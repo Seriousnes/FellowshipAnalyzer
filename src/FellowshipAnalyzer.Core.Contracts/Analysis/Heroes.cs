@@ -48,35 +48,13 @@ public enum HeroName
     Xavian,
 }
 
-/// <summary>Conversions between <see cref="HeroName"/> and the string identifiers Fellowship Logs uses.</summary>
-public static class HeroNameExtensions
-{
-    /// <summary>Lowercase identifier Fellowship Logs uses for this hero, for example <c>"rime"</c>.</summary>
-    public static string ToHeroId(this HeroName name) => name switch
-    {
-        HeroName.Aeona => "aeona",
-        HeroName.Ardeos => "ardeos",
-        HeroName.Elarion => "elarion",
-        HeroName.Gunde => "gunde",
-        HeroName.Helena => "helena",
-        HeroName.Mara => "mara",
-        HeroName.Meiko => "meiko",
-        HeroName.Rime => "rime",
-        HeroName.Sylvie => "sylvie",
-        HeroName.Tariq => "tariq",
-        HeroName.Vigour => "vigour",
-        HeroName.Xavian => "xavian",
-        _ => name.ToString().ToLowerInvariant(),
-    };
-}
-
 /// <summary>A playable hero paired with the combat role it fills in a Fellowship encounter.</summary>
 /// <param name="Name">Which hero this is.</param>
 /// <param name="Role">The combat role this hero fills.</param>
 public readonly record struct Hero(HeroName Name, HeroRole Role)
 {
-    /// <summary>Lowercase string identifier (e.g. <c>"rime"</c>).</summary>
-    public string Id => Name.ToHeroId();
+    /// <summary>Lowercase identifier Fellowship Logs uses for this hero, for example <c>"rime"</c>.</summary>
+    public string Id => Name.GetDescription().ToLowerInvariant();
 
     /// <summary>Portrait image URL, served from the Fellowship Codex.</summary>
     public string IconUrl => Portrait is { Length: > 0 } texture ? CodexTextureAddresses.IconUrl(texture) : "";

@@ -1,6 +1,6 @@
 @{
     var color = PerformanceColors.ToColor(Performance);
-    var label = PerformanceColors.ToLabel(Performance);
+    var label = Performance.GetDescription();
     var px = Size;
     var stroke = Math.Max(1.5, px / 8.0);
     var strokeStr = stroke.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);

@@ -99,7 +99,7 @@ public sealed partial class {Hero}CombatLogParser : CombatLogParser
 
 Do not write a constructor or override `Analyze`; the source generator and base `CombatLogParser` provide the pipeline.
 
-`{Hero}CombatLogParser.Config.cs` holds the `HeroConfig` (`Support`, `Maintainers`, `SeasonLabel`, `Changelog`, `ExampleReport`); copy the shape from Gunde. Add a `Changelog.razor` beside it, and a matching `tests/FellowshipAnalyzer.Heroes.{Hero}.Tests` project.
+`{Hero}CombatLogParser.Config.cs` holds the `HeroConfig` (`Support`, `Maintainers`, `Season`, `Changelog`, `ExampleReport`); copy the shape from Gunde. `Season` is a `SeasonId`: the Fellowship Logs season the analysis supports. A dungeon from any other season does not load for the hero. Add a `Changelog.razor` beside it, and a matching `tests/FellowshipAnalyzer.Heroes.{Hero}.Tests` project.
 
 ### 6. Create The Abilities Module
 

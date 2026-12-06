@@ -40,10 +40,12 @@ public sealed record ReportAnalysisContext(
 /// <summary>
 /// Orchestrates the full analysis pipeline for a single dungeon:
 /// concurrent API fetch, master-data loading, hero resolution, analysis, and caching.
-/// A dungeon from a season other than the current one throws <see cref="DungeonSeasonException"/> before any events fetch.
+/// A dungeon from a season other than the one the hero's <see cref="HeroConfig.Season"/> names throws
+/// <see cref="DungeonSeasonException"/> before any events fetch.
 /// </summary>
 public sealed class ReportAnalysisService(
     FellowshipLogsApiClient fellowshipLogs,
+    IHeroConfigCatalog heroConfigs,
     ReportLoadingTracker loadingTracker,
     ReportMasterDataService masterDataService,
     IServiceProvider serviceProvider,
@@ -77,8 +79,6 @@ public sealed class ReportAnalysisService(
             await reportInfoLoaded(reportInfo);
         }
 
-        reportInfo.RequireCurrentSeason(dungeon);
-
         var hero = masterDataService.GetHero(playerId)
             ?? throw new InvalidOperationException($"Could not determine hero for player {playerId}.");
         var analyzer = serviceProvider.GetKeyedService<IHeroAnalyzer>(hero.Name)
@@ -103,6 +103,10 @@ public sealed class ReportAnalysisService(
                 dungeonStartTime,
                 dungeonEndTime);
         }
+
+        var supported = heroConfigs.Heroes.First(entry => entry.Hero == hero.Name).Config.Season
+            ?? throw new InvalidOperationException($"{hero.Name} has no supported season in its HeroConfig.");
+        dungeon.RequireSeason(hero.Name, supported);
 
         var sw = Stopwatch.StartNew();
         logger.LogInformation(

@@ -136,8 +136,6 @@ public class AnalysisPreloadCacheTests
 
         public IGetReportMasterDataQuery GetReportMasterData => query;
 
-        public IGetSeasonsQuery GetSeasons => throw new NotSupportedException();
-
         public IGetUsageFactsQuery GetUsageFacts => throw new NotSupportedException();
     }
 

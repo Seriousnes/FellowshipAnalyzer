@@ -37,7 +37,7 @@ public sealed class SylvieAnalysisEngineTests
 
         config.Support.ShouldNotBe(SupportLevel.None);
         config.Maintainers.ShouldNotBeEmpty();
-        config.SeasonLabel.ShouldBe(Seasons.Season3);
+        config.Season.ShouldBe(FellowshipAnalyzer.Core.FellowshipLogs.Season.HalloweenReset);
         config.ExampleReport.ShouldNotBeNullOrWhiteSpace();
         config.Changelog.ShouldNotBeEmpty();
     }

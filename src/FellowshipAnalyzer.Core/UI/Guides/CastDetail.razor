@@ -229,7 +229,7 @@
         var cast = casts[idx];
         var color = PerformanceColors.ToColor(cast.Performance);
         var title = cast.Performance is { } tier
-            ? $"Cast #{_allCasts.IndexOf(cast) + 1} · {cast.Timestamp} · {PerformanceColors.ToLabel(tier)}"
+            ? $"Cast #{_allCasts.IndexOf(cast) + 1} · {cast.Timestamp} · {tier.GetDescription()}"
             : $"Cast #{_allCasts.IndexOf(cast) + 1} · {cast.Timestamp}";
         var isActive = idx == validIndex;
         return @<button class="timeline-rect @(isActive ? "active" : "")"

@@ -1,4 +1,5 @@
 @page "/explanation"
+@using FellowshipAnalyzer.Core.Analysis
 @using FellowshipAnalyzer.Core.FellowshipLogs
 
 <PageTitle>Explanation + HelperText - Design System</PageTitle>
@@ -34,15 +35,21 @@
 </CodeExample>
 
 <CodeExample Title="SeasonNotice"
-             Description="Notice when a dungeon, or every dungeon of a report, is from a season other than the current one."
+             Description="Notice for a dungeon outside the season its hero's analysis supports, or for a report with every dungeon outside every hero's season."
              Code="@_seasonCode">
     <Demo>
-        <SeasonNotice Current="@_currentSeason" />
+        <SeasonNotice Dungeon="@_dungeonSeason" />
+        <SeasonNotice Supported="@_supported" />
     </Demo>
 </CodeExample>
 
 @code {
-    private static readonly Season _currentSeason = new(4, "Halloween Reset", Frozen: false, EncounterIds: []);
+    private static readonly DungeonSeason _dungeonSeason = new(
+        new ReportDungeon(1, "Everdawn Grove", 100011, true, 0, 0, null, null, null),
+        HeroName.Ardeos,
+        Season.HalloweenReset);
+
+    private static readonly List<Season> _supported = [Season.HalloweenReset];
 
     private const string _explanationCode = """
 <LeftPanel>
@@ -60,7 +67,7 @@
 """;
 
     private const string _seasonCode = """
-<SeasonNotice Current="@report.CurrentSeason" />
-<SeasonNotice Current="@season.Current" Dungeon="@season" />
+<SeasonNotice Dungeon="@exception.Season" />
+<SeasonNotice Supported="@HeroConfigs.SupportedSeasons" />
 """;
 }

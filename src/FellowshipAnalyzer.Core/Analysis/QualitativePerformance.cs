@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace FellowshipAnalyzer.Core.Analysis;
 
 /// <summary>
@@ -6,6 +8,7 @@ namespace FellowshipAnalyzer.Core.Analysis;
 public enum QualitativePerformance
 {
     /// <summary>Below the lowest scoring threshold; the check was not met.</summary>
+    [Description("Bad")]
     Fail,
 
     /// <summary>Meets the minimum acceptable bar but falls short of a good result.</summary>

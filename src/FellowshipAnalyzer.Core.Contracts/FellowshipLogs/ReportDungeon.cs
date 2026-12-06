@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+
+using FellowshipAnalyzer.Core.Analysis;
 using FellowshipAnalyzer.Core.Game;
 
 namespace FellowshipAnalyzer.Core.FellowshipLogs;
@@ -26,6 +29,20 @@ public sealed record ReportDungeon(
 )
 {
     private const int ZoneEncounterOffset = 100_000;
+
+    /// <summary>The season whose dungeons include <see cref="EncounterId"/>, or <see langword="null"/> when no season does.</summary>
+    [JsonIgnore]
+    public Season? Season => SeasonEncounters.Of(EncounterId);
+
+    /// <summary>
+    /// Throws <see cref="DungeonSeasonException"/> when the dungeon is from a season other than
+    /// <paramref name="supported"/>, the season <paramref name="hero"/>'s analysis supports, or from no season.
+    /// </summary>
+    public void RequireSeason(HeroName hero, Season supported)
+    {
+        if (Season != supported)
+            throw new DungeonSeasonException(new DungeonSeason(this, hero, supported));
+    }
 
     /// <summary>
     /// Icon URL for the dungeon/zone this dungeon took place in, served from the Fellowship Codex, or

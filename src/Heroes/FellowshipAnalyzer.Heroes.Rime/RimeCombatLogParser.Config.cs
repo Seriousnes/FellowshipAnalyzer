@@ -1,4 +1,5 @@
 using FellowshipAnalyzer.Core.Analysis;
+using FellowshipAnalyzer.Core.FellowshipLogs;
 
 namespace FellowshipAnalyzer.Heroes.Rime.Analysis;
 
@@ -8,7 +9,7 @@ public sealed partial class RimeCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        SeasonLabel = Seasons.Season3,
+        Season = Season.HalloweenReset,
         Changelog = Changelog.Entries,
         ExampleReport = "a:BnpLWR1dhaMKkfZc/56/3",
     };

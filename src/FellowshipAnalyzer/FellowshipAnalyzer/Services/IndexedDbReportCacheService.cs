@@ -36,7 +36,7 @@ internal sealed class IndexedDbReportCacheService(IJSRuntime js) : IReportCacheS
             eventsJsonBytes,
             entry.DungeonName,
             entry.PlayerName,
-            entry.Hero?.ToHeroId(),
+            entry.Hero is { } hero ? Hero.For(hero).Id : null,
             expiresAt.HasValue ? (long?)expiresAt.Value.ToUnixTimeMilliseconds() : null);
     }
 

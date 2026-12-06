@@ -1,6 +1,6 @@
 @{
     var color = Disabled ? "var(--fa-text-dim)" : PerformanceColors.ToColor(Performance);
-    var label = Label ?? PerformanceColors.ToLabel(Performance);
+    var label = Label ?? Performance.GetDescription();
     var borderColor = Disabled ? "var(--fa-border)"
         : Active ? color
         : "var(--fa-border-card)";

@@ -1,4 +1,5 @@
 using FellowshipAnalyzer.Core.Analysis;
+using FellowshipAnalyzer.Core.FellowshipLogs;
 
 namespace FellowshipAnalyzer.Heroes.Gunde.Analysis;
 
@@ -8,7 +9,7 @@ public sealed partial class GundeCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        SeasonLabel = Seasons.Season3,
+        Season = Season.HalloweenReset,
         Changelog = Changelog.Entries,
         ExampleReport = "a:2CL3gJ6VdjRtfa41/32/5",
     };

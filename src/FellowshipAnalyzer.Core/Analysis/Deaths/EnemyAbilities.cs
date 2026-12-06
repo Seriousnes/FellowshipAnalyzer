@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.ComponentModel;
 
 namespace FellowshipAnalyzer.Core.Analysis.Deaths;
 
@@ -50,6 +51,7 @@ public enum EnemyAbilityTag
     Interruptible,
 
     /// <summary>The hit is one to hold a defensive for.</summary>
+    [Description("Hold a defensive")]
     ShouldMitigate,
 }
 

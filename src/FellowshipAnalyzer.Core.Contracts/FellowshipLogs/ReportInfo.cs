@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace FellowshipAnalyzer.Core.FellowshipLogs;
 
 /// <summary>
@@ -11,51 +9,14 @@ public sealed record ReportInfo(
     double StartTime,
     double? EndTime,
     List<ReportDungeon> Dungeons,
-    List<ReportActor> Actors,
-    SeasonList? Seasons = null
+    List<ReportActor> Actors
 )
 {
     private const string PlayerActorType = "Player";
 
-    private const string NoSeasonsMessage =
-        "Fellowship Logs returned no seasons, so the season of this report's dungeons is unknown. Reload the page to try again.";
-
-    private const string NoCurrentSeasonMessage =
-        "Fellowship Logs has no current season, so no dungeon can be loaded.";
-
-    /// <summary>
-    /// The current season. Throws <see cref="InvalidOperationException"/> when the report has no seasons or
-    /// Fellowship Logs has no current season, because no dungeon can then be verified.
-    /// </summary>
-    [JsonIgnore]
-    public Season CurrentSeason =>
-        Seasons is null
-            ? throw new InvalidOperationException(NoSeasonsMessage)
-            : Seasons.Current ?? throw new InvalidOperationException(NoCurrentSeasonMessage);
-
-    /// <summary>The report's dungeons from the current season.</summary>
-    public List<ReportDungeon> CurrentSeasonDungeons()
-    {
-        var current = CurrentSeason;
-        return [.. Dungeons.Where(current.Has)];
-    }
-
-    public DungeonSeason SeasonOf(ReportDungeon dungeon)
-    {
-        var current = CurrentSeason;
-        return new DungeonSeason(dungeon, Seasons!.Of(dungeon), current);
-    }
-
-    /// <summary>
-    /// Throws <see cref="DungeonSeasonException"/> when <paramref name="dungeon"/> is from another season
-    /// or from no season.
-    /// </summary>
-    public void RequireCurrentSeason(ReportDungeon dungeon)
-    {
-        var season = SeasonOf(dungeon);
-        if (!season.IsCurrent)
-            throw new DungeonSeasonException(season);
-    }
+    /// <summary>The report's dungeons from any of <paramref name="supported"/>, in report order.</summary>
+    public List<ReportDungeon> DungeonsFrom(IReadOnlyCollection<Season> supported) =>
+        [.. Dungeons.Where(dungeon => dungeon.Season is { } season && supported.Contains(season))];
 
     /// <summary>
     /// Icon URL of the first non-player actor named <paramref name="name"/> that has an icon, or

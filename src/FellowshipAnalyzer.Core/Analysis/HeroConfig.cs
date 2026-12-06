@@ -1,3 +1,5 @@
+using FellowshipAnalyzer.Core.FellowshipLogs;
+
 namespace FellowshipAnalyzer.Core.Analysis;
 
 /// <summary>
@@ -14,8 +16,11 @@ public sealed record HeroConfig
     /// <summary>People responsible for the hero's analysis.</summary>
     public List<Contributor> Maintainers { get; init; } = [];
 
-    /// <summary>Season the analysis is validated against, e.g. <c>"Season 1"</c>.</summary>
-    public string? SeasonLabel { get; init; }
+    /// <summary>
+    /// The Fellowship Logs season the analysis supports. A dungeon from any other season is not analyzed for the
+    /// hero.
+    /// </summary>
+    public Season? Season { get; init; }
 
     /// <summary>An example report path (<c>code/dungeonId/playerId</c>) demonstrating the hero.</summary>
     public string? ExampleReport { get; init; }

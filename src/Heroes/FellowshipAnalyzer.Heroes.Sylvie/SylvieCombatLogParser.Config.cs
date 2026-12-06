@@ -1,4 +1,5 @@
 using FellowshipAnalyzer.Core.Analysis;
+using FellowshipAnalyzer.Core.FellowshipLogs;
 
 namespace FellowshipAnalyzer.Heroes.Sylvie.Analysis;
 
@@ -8,7 +9,7 @@ public sealed partial class SylvieCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        SeasonLabel = Seasons.Season3,
+        Season = Season.HalloweenReset,
         Changelog = Changelog.Entries,
         ExampleReport = "a:mhNX1WMfB2pCvyY6/39/5",
     };

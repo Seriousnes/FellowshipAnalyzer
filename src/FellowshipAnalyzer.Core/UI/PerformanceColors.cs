@@ -34,14 +34,4 @@ public static class PerformanceColors
         QualitativePerformance.Fail => Fail,
         _ => Neutral,
     };
-
-    /// <summary>Maps a <see cref="QualitativePerformance"/> tier to its display label (<c>Fail</c> shows as "Bad"), falling back to "Unknown" for unmapped values.</summary>
-    public static string ToLabel(QualitativePerformance tier) => tier switch
-    {
-        QualitativePerformance.Perfect => "Perfect",
-        QualitativePerformance.Good => "Good",
-        QualitativePerformance.Ok => "Ok",
-        QualitativePerformance.Fail => "Bad",
-        _ => "Unknown",
-    };
 }

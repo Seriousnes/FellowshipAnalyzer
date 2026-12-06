@@ -1,10 +1,11 @@
 @using FellowshipAnalyzer.Core.Analysis
+@using FellowshipAnalyzer.Core.FellowshipLogs
 
 @{
     var hero = Hero.For(Entry.Hero);
     var config = Entry.Config;
     var reportHref = string.IsNullOrEmpty(config.ExampleReport) ? null : $"/report/{config.ExampleReport}";
-    var showSeason = !string.IsNullOrEmpty(config.SeasonLabel) && config.Support != SupportLevel.None;
+    var season = config.Support != SupportLevel.None ? config.Season : null;
 }
 
 <div class="hero-support-card@(reportHref is null ? "" : " linkable")"
@@ -38,9 +39,9 @@
             }
         </div>
 
-        @if (showSeason)
+        @if (season is { } supported)
         {
-            <div class="hero-support-card-season">Accurate for @config.SeasonLabel</div>
+            <div class="hero-support-card-season">Accurate for @supported.GetDescription()</div>
         }
     </div>
 </div>

@@ -20,7 +20,7 @@
             <span class="death-card-tags">
                 @foreach (var tag in classification.Tags)
                 {
-                    <Badge Variant="BadgeVariant.Gold" Type="BadgeType.Outline" Size="BadgeSize.Sm">@TagLabel(tag)</Badge>
+                    <Badge Variant="BadgeVariant.Gold" Type="BadgeType.Outline" Size="BadgeSize.Sm">@tag.GetDescription()</Badge>
                 }
             </span>
         }
@@ -70,7 +70,7 @@
                                 {
                                     @foreach (var tag in sourceClassification.Tags)
                                     {
-                                        <Badge Variant="BadgeVariant.Gold" Type="BadgeType.Outline" Size="BadgeSize.Sm">@TagLabel(tag)</Badge>
+                                        <Badge Variant="BadgeVariant.Gold" Type="BadgeType.Outline" Size="BadgeSize.Sm">@tag.GetDescription()</Badge>
                                     }
                                 }
                             </td>
@@ -212,14 +212,6 @@
 
     private static string Label(DamageTakenSource source) =>
         string.IsNullOrWhiteSpace(source.Name) ? $"Ability {source.AbilityId}" : source.Name;
-
-    private static string TagLabel(EnemyAbilityTag tag) => tag switch
-    {
-        EnemyAbilityTag.Avoidable => "Avoidable",
-        EnemyAbilityTag.Interruptible => "Interruptible",
-        EnemyAbilityTag.ShouldMitigate => "Hold a defensive",
-        _ => tag.ToString(),
-    };
 
     private string CastNote(DefensiveReadiness defensive)
     {

@@ -20,12 +20,15 @@ builder.AddContainer("storage-explorer", "sebagomez/azurestorageexplorer", "3.2.
     .WaitFor(storage);
 
 var api = builder
-    .AddProject<Projects.FellowshipAnalyzer_DevApi>("fellowshipanalyzerapi")
+    .AddDotnetProject("fellowshipanalyzerapi", "../FellowshipAnalyzer/FellowshipAnalyzer.DevApi/FellowshipAnalyzer.DevApi.csproj")
     .WithReference(blobs)
     .WaitFor(blobs)
     .WithExternalHttpEndpoints();
 
-builder.AddProject<Projects.FellowshipAnalyzer_DevHost>("fellowshipanalyzer-devhost", launchProfileName: "http")
+builder.AddDotnetProject(
+        "fellowshipanalyzer-devhost",
+        "../FellowshipAnalyzer/FellowshipAnalyzer.DevHost/FellowshipAnalyzer.DevHost.csproj",
+        options => options.LaunchProfileName = "http")
     .WithReference(api)
     .WaitFor(api);
 
