@@ -15,6 +15,9 @@ public class ReportSeasonTests
     [InlineData(150025, Season.HalloweenReset)]
     [InlineData(50029, Season.HalloweenReset)]
     [InlineData(36, Season.HalloweenReset)]
+    [InlineData(200025, Season.WinterReset)]
+    [InlineData(200036, Season.WinterReset)]
+    [InlineData(200030, Season.WinterReset)]
     public void Season_IsTheSeasonWhoseDungeonsIncludeTheEncounter(int encounterId, Season expected)
     {
         Dungeon(1, encounterId).Season.ShouldBe(expected);

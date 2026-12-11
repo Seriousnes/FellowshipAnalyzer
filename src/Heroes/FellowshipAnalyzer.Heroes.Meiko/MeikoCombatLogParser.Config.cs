@@ -9,8 +9,8 @@ public sealed partial class MeikoCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:dXGv74VgMy9T1xLD/53/4",
+        ExampleReport = "Z1KpFzgALDNTjrGx/17/2",
     };
 }

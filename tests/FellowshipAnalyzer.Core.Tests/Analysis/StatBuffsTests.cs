@@ -251,6 +251,32 @@ public sealed partial class StatBuffsTests
     }
 
     [Fact]
+    public async Task ClearMinded_AddsAllFourSecondariesWhileActive()
+    {
+        var tracker = await Run([ApplyBuff(1000, Spells.ClearMinded.FSLID)]);
+
+        Assert.Equal(StatTracker.BaseCritChance + 0.10, tracker.CurrentCritPercentage, precision: 10);
+        Assert.Equal(0.10, tracker.CurrentHastePercentage, precision: 10);
+        Assert.Equal(0.10, tracker.CurrentExpertisePercentage, precision: 10);
+        Assert.Equal(0.10, tracker.CurrentSpiritPercentage, precision: 10);
+    }
+
+    [Fact]
+    public async Task ClearMinded_TakesItsSecondariesBackOnRemoval()
+    {
+        var tracker = await Run(
+            [
+                ApplyBuff(1000, Spells.ClearMinded.FSLID),
+                RemoveBuff(2000, Spells.ClearMinded.FSLID),
+            ]);
+
+        Assert.Equal(StatTracker.BaseCritChance, tracker.CurrentCritPercentage, precision: 10);
+        Assert.Equal(0.0, tracker.CurrentHastePercentage, precision: 10);
+        Assert.Equal(0.0, tracker.CurrentExpertisePercentage, precision: 10);
+        Assert.Equal(0.0, tracker.CurrentSpiritPercentage, precision: 10);
+    }
+
+    [Fact]
     public async Task WrathOfWinter_GrantsNoHaste()
     {
         var tracker = await Run([ApplyBuff(1000, 1001387)]);

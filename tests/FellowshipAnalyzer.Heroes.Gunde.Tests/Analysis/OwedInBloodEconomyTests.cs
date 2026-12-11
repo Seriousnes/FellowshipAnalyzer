@@ -11,6 +11,7 @@ using Shouldly;
 
 using Xunit;
 
+using Legendaries = FellowshipAnalyzer.Core.Common.Spells.Gunde.Legendaries;
 using Spells = FellowshipAnalyzer.Core.Common.Spells.Gunde.Spells;
 
 namespace FellowshipAnalyzer.Heroes.Gunde.Tests.Analysis;
@@ -20,6 +21,7 @@ public sealed class OwedInBloodEconomyTests
     private const int PlayerId = 4;
     private const int BossId = 99;
     private const int PullEnd = 200_000;
+    private const int LegendaryQuality = 6;
 
     [Fact]
     public async Task Analyze_BankBuiltThenConverted_RecordsTheConversion()
@@ -162,8 +164,8 @@ public sealed class OwedInBloodEconomyTests
         var events = new List<Event>
         {
             BuffApplied(1_000),
-            StackApplied(20_000, OwedInBloodEconomyAnalyzer.MaxStacks),
-            StackApplied(25_000, OwedInBloodEconomyAnalyzer.MaxStacks),
+            StackApplied(20_000, BloodFeatherTracker.BaseMaxBloodFeathers),
+            StackApplied(25_000, BloodFeatherTracker.BaseMaxBloodFeathers),
             Cast(Spells.OwedInBlood.FSLID, 40_000),
             BuffRemoved(40_200),
         };
@@ -171,7 +173,7 @@ public sealed class OwedInBloodEconomyTests
         var analyzer = await AnalyzeAsync(events);
 
         analyzer.CappedMs.ShouldBe(20_200);
-        analyzer.TotalStacksConverted.ShouldBe(OwedInBloodEconomyAnalyzer.MaxStacks);
+        analyzer.TotalStacksConverted.ShouldBe(BloodFeatherTracker.BaseMaxBloodFeathers);
         analyzer.DecayedStacks.ShouldBe(0);
     }
 
@@ -181,7 +183,7 @@ public sealed class OwedInBloodEconomyTests
         var events = new List<Event>
         {
             BuffApplied(1_000),
-            StackApplied(150_000, OwedInBloodEconomyAnalyzer.MaxStacks),
+            StackApplied(150_000, BloodFeatherTracker.BaseMaxBloodFeathers),
         };
 
         var analyzer = await AnalyzeAsync(events);
@@ -506,14 +508,76 @@ public sealed class OwedInBloodEconomyTests
         var events = new List<Event>
         {
             BuffApplied(1_000),
-            StackApplied(120_000, BloodFeatherTracker.MaxBloodFeathers),
-            StackApplied(130_000, BloodFeatherTracker.MaxBloodFeathers),
+            StackApplied(120_000, BloodFeatherTracker.BaseMaxBloodFeathers),
+            StackApplied(130_000, BloodFeatherTracker.BaseMaxBloodFeathers),
         };
 
         var tracker = await TrackAsync(events);
 
         tracker.CappedMs.ShouldBe(PullEnd - 120_000);
-        tracker.Current.ShouldBe(BloodFeatherTracker.MaxBloodFeathers);
+        tracker.Current.ShouldBe(BloodFeatherTracker.BaseMaxBloodFeathers);
+    }
+
+    [Fact]
+    public async Task Analyze_WithCarrionOnslaught_StartsTheCapSpanAtItsCap()
+    {
+        var events = new List<Event>
+        {
+            Wearing(Legendaries.CarrionOnslaught.Id),
+            BuffApplied(1_000),
+            StackApplied(20_000, BloodFeatherTracker.BaseMaxBloodFeathers),
+            StackApplied(50_000, BloodFeatherTracker.CarrionOnslaughtMaxBloodFeathers),
+            Cast(Spells.OwedInBlood.FSLID, 60_000),
+            BuffRemoved(60_200),
+        };
+
+        var (parser, _) = await RunAsync(events, BossDungeon(PullEnd));
+
+        var tracker = parser.BloodFeatherTracker.ShouldNotBeNull();
+        tracker.MaxBloodFeathers.ShouldBe(250);
+        tracker.CappedMs.ShouldBe(10_200);
+
+        var analyzer = parser.OwedInBloodEconomyAnalyzers.ShouldHaveSingleItem().Analyzer;
+        analyzer.MaxStacks.ShouldBe(250);
+        analyzer.CappedMs.ShouldBe(10_200);
+        analyzer.Conversions.ShouldHaveSingleItem().ShareOfCap.ShouldBe(1d);
+    }
+
+    [Fact]
+    public async Task Analyze_WithCarrionOnslaught_MeasuresTheBaseCapAsAShareOfItsCap()
+    {
+        var events = new List<Event>
+        {
+            Wearing(Legendaries.CarrionOnslaught.Id),
+            BuffApplied(1_000),
+            StackApplied(20_000, BloodFeatherTracker.BaseMaxBloodFeathers),
+            Cast(Spells.OwedInBlood.FSLID, 60_000),
+            BuffRemoved(60_200),
+        };
+
+        var analyzer = await AnalyzeAsync(events);
+
+        analyzer.CappedMs.ShouldBe(0);
+        analyzer.Conversions.ShouldHaveSingleItem().ShareOfCap.ShouldBe(0.6d);
+    }
+
+    [Fact]
+    public async Task Analyze_WithAnotherLegendary_KeepsTheBaseCap()
+    {
+        var events = new List<Event>
+        {
+            Wearing(Legendaries.BloodyMess.Id),
+            BuffApplied(1_000),
+            StackApplied(20_000, BloodFeatherTracker.BaseMaxBloodFeathers),
+            Cast(Spells.OwedInBlood.FSLID, 60_000),
+            BuffRemoved(60_200),
+        };
+
+        var analyzer = await AnalyzeAsync(events);
+
+        analyzer.MaxStacks.ShouldBe(150);
+        analyzer.CappedMs.ShouldBe(40_200);
+        analyzer.Conversions.ShouldHaveSingleItem().ShareOfCap.ShouldBe(1d);
     }
 
     [Fact]
@@ -645,7 +709,7 @@ public sealed class OwedInBloodEconomyTests
         conversion.FollowedBySlaughter.ShouldBeTrue();
         conversion.PairedWithRupture.ShouldBeTrue();
         conversion.SpiritActive.ShouldBeFalse();
-        conversion.ShareOfCap.ShouldBe(120d / OwedInBloodEconomyAnalyzer.MaxStacks);
+        conversion.ShareOfCap.ShouldBe(120d / BloodFeatherTracker.BaseMaxBloodFeathers);
 
         analyzer.FollowedBySlaughter.ShouldBe(1);
         analyzer.PairedWithRupture.ShouldBe(1);
@@ -771,7 +835,7 @@ public sealed class OwedInBloodEconomyTests
         var events = new List<Event>
         {
             BuffApplied(1_000),
-            StackApplied(2_000, OwedInBloodEconomyAnalyzer.MaxStacks),
+            StackApplied(2_000, BloodFeatherTracker.BaseMaxBloodFeathers),
             SpiritApplied(8_000),
             Cast(Spells.OwedInBlood.FSLID, 10_000),
             BuffRemoved(10_100),
@@ -836,6 +900,12 @@ public sealed class OwedInBloodEconomyTests
         SourceId = PlayerId,
         TargetId = PlayerId,
         Ability = new Ability { Id = Spells.BloodboundSpiritSelfBuff.FSLID },
+    };
+
+    private static CombatantInfoEvent Wearing(int itemId) => new()
+    {
+        SourceId = PlayerId,
+        Gear = [new Item { Id = itemId, Quality = LegendaryQuality }],
     };
 
     private static ApplyBuffEvent BuffApplied(int timestamp) => new()

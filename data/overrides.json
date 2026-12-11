@@ -773,6 +773,18 @@
       "id": 44,
       "kind": "effect"
     },
+    "WarpingBurden": {
+      "id": 3370,
+      "kind": "effect"
+    },
+    "WarpSickness": {
+      "id": 3371,
+      "kind": "effect"
+    },
+    "ClearMinded": {
+      "id": 3375,
+      "kind": "effect"
+    },
     "VeinSprout": {
       "id": 2031,
       "school": "Magic"

@@ -165,6 +165,25 @@ public sealed class PassiveBonusTrackerTests
     }
 
     [Fact]
+    public async Task GreaterWarpstonesModifier_SlowsCooldownRecovery()
+    {
+        var tracker = await Run(
+            new CombatantInfoEvent(),
+            dungeon: TestDungeon with { Modifiers = [PassiveBonusTracker.GreaterWarpstonesModifier] });
+
+        Assert.Equal(0.90, tracker.CurrentCooldownRecovery, precision: 10);
+        Assert.Equal(0.0, tracker.CurrentAbilityCooldownReduction(null), precision: 10);
+    }
+
+    [Fact]
+    public async Task NoModifiers_LeaveCooldownRecoveryAtItsBase()
+    {
+        var tracker = await Run(new CombatantInfoEvent());
+
+        Assert.Equal(1.0, tracker.CurrentCooldownRecovery, precision: 10);
+    }
+
+    [Fact]
     public async Task SetPassiveBonus_ReplacesTheSourcesPreviousContribution()
     {
         var tracker = await Run(new CombatantInfoEvent());

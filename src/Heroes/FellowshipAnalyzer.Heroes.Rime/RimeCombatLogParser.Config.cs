@@ -9,8 +9,8 @@ public sealed partial class RimeCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:BnpLWR1dhaMKkfZc/56/3",
+        ExampleReport = "Z1KpFzgALDNTjrGx/17/3",
     };
 }

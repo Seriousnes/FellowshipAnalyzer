@@ -7,8 +7,6 @@ namespace FellowshipAnalyzer.Heroes.Gunde.Modules;
 [ForPull(PullKind.Single | PullKind.Multi)]
 public sealed partial class OwedInBloodEconomyAnalyzer : Analyzer
 {
-    public const int MaxStacks = BloodFeatherTracker.MaxBloodFeathers;
-
     public const int ConversionGraceMs = 1_000;
 
     public const int FollowUpWindowMs = 5_000;
@@ -27,6 +25,8 @@ public sealed partial class OwedInBloodEconomyAnalyzer : Analyzer
     private PendingDecay? _pendingDecay;
 
     private Computed Result => field ??= Compute();
+
+    public int MaxStacks => BloodFeatherTracker.MaxBloodFeathersFor(Owner.SelectedCombatant);
 
     public List<OwedInBloodConversion> Conversions => Result.Conversions;
 
@@ -143,6 +143,7 @@ public sealed partial class OwedInBloodEconomyAnalyzer : Analyzer
             conversions.Add(new OwedInBloodConversion(
                 pending.Timestamp,
                 pending.StacksConverted,
+                MaxStacks,
                 pending.BankObserved,
                 pending.AbilityId,
                 followingSlaughter is not null,
@@ -187,6 +188,7 @@ public sealed partial class OwedInBloodEconomyAnalyzer : Analyzer
     public sealed record OwedInBloodConversion(
         int Timestamp,
         int StacksConverted,
+        int MaxStacks,
         bool BankObserved,
         int AbilityId,
         bool FollowedBySlaughter,

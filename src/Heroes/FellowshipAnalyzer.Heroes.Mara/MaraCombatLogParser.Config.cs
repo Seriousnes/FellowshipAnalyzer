@@ -9,8 +9,8 @@ public sealed partial class MaraCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:V2XvpaMWxLTnjDAZ/43/5",
+        ExampleReport = "JwTgytkjcd3YmxWH/34/4",
     };
 }

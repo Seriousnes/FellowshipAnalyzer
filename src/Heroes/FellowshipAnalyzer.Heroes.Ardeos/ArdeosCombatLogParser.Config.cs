@@ -9,8 +9,8 @@ public sealed partial class ArdeosCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:dXGv74VgMy9T1xLD/53/145",
+        ExampleReport = "7rp2NA3damkcZHQq/22/1",
     };
 }

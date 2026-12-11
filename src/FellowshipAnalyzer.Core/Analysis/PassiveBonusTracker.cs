@@ -33,8 +33,13 @@ public sealed partial class PassiveBonusTracker : Analyzer
     /// <summary>The Ultimatum dungeon modifier, which reduces every ability's cooldown by 10%.</summary>
     public const int UltimatumModifier = 16;
 
+    /// <summary>The Greater Warpstones dungeon modifier, which slows the recovery of every cooldown that scales off Cooldown Recovery.</summary>
+    public const int GreaterWarpstonesModifier = 35;
+
     /// <summary>The effect an Ultimatum dungeon affix (<c>dungeon-affix</c> 16) applies.</summary>
     private const int UltimatumEffectId = 26;
+
+    private static readonly CooldownModifier WarpingBurden = EffectModifierValue.CooldownRecoveryOf(Spells.WarpingBurden.Id);
 
     private static readonly double CommanderReduction = CooldownReductionOf(Items.BlessingOfTheCommander);
     private static readonly double CommanderReductionII = CooldownReductionOf(Items.BlessingOfTheCommanderII);
@@ -129,6 +134,9 @@ public sealed partial class PassiveBonusTracker : Analyzer
         StatTracker.SetPassiveBonus(SetSource, ResolveSetBonuses(), e);
         StatTracker.SetPassiveBonus(ModifierSource, ResolveModifierBonuses(), e);
         StatTracker.SetPassiveBonus(GemSource, ResolveGemBonuses(), e);
+
+        if (Owner.Dungeon.Modifiers?.Contains(GreaterWarpstonesModifier) == true)
+            StatTracker.AddCooldownModifier(CooldownPool.CooldownRecovery, WarpingBurden, e);
     }
 
     [On<ApplyBuffEvent>(To = Actor.Player)]
