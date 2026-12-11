@@ -89,6 +89,13 @@ public static class StatBuffs
         [Spells.ShadowsDefeat.FSLID] = HasteOf(Spells.ShadowsDefeat),
         [Spells.EmpoweredMinionVictoryRush.FSLID] = HasteOf(Spells.EmpoweredMinionVictoryRush),
         [Spells.StormsFury.FSLID] = new() { Crit = 0.20 },
+        [Spells.ClearMinded.FSLID] = new()
+        {
+            Crit = Common.Spells.SpellTuning.ClearMinded.AdditionalSecondaryStats,
+            Haste = HasteOf(Spells.ClearMinded).Haste,
+            Expertise = Common.Spells.SpellTuning.ClearMinded.AdditionalSecondaryStats,
+            Spirit = Common.Spells.SpellTuning.ClearMinded.AdditionalSecondaryStats,
+        },
 
         [Items.AdrenalineRush.FSLID] = HasteOf(Items.AdrenalineRush),
         [Items.AdrenalineRushII.FSLID] = HasteOf(Items.AdrenalineRushII),

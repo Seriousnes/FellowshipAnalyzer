@@ -7,7 +7,10 @@ namespace FellowshipAnalyzer.Heroes.Gunde.Modules;
 
 public sealed partial class BloodFeatherTracker : Analyzer
 {
-    public const int MaxBloodFeathers = 150;
+    public const int BaseMaxBloodFeathers = (int)SpellTuning.OwedInBlood.MaxStacks;
+
+    public const int CarrionOnslaughtMaxBloodFeathers =
+        (int)LegendaryTuning.CarrionOnslaught.InstantAoeWithBuff_DamageAndOrbs_NewMaxStackLimit;
 
     public const int ConversionGraceMs = OwedInBloodEconomyAnalyzer.ConversionGraceMs;
 
@@ -15,6 +18,9 @@ public sealed partial class BloodFeatherTracker : Analyzer
     private int? _cappedSince;
     private int? _lastConversion;
     private PendingDecay? _pendingDecay;
+
+    /// <summary>The Blood Feather cap for the player's equipped legendary.</summary>
+    public int MaxBloodFeathers => MaxBloodFeathersFor(Owner.SelectedCombatant);
 
     public int Generated { get; private set; }
 
@@ -27,6 +33,12 @@ public sealed partial class BloodFeatherTracker : Analyzer
     public int CappedMs { get; private set; }
 
     public override StatisticCategory StatisticCategory => StatisticCategory.Resources;
+
+    /// <summary>The Blood Feather cap for <paramref name="combatant"/>'s equipped legendary.</summary>
+    public static int MaxBloodFeathersFor(FullCombatant combatant) =>
+        combatant.HasLegendary(Legendaries.CarrionOnslaught.Id)
+            ? CarrionOnslaughtMaxBloodFeathers
+            : BaseMaxBloodFeathers;
 
     [On<ApplyBuffEvent>(To = Actor.Player, Spell = nameof(Spells.OwedInBloodSelfBuff))]
     private void OnBuffApplied(ApplyBuffEvent buffEvent) => SetBank(buffEvent.Timestamp, 1);

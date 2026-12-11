@@ -9,8 +9,8 @@ public sealed partial class SylvieCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:mhNX1WMfB2pCvyY6/39/5",
+        ExampleReport = "Z1KpFzgALDNTjrGx/17/4",
     };
 }

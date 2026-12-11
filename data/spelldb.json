@@ -1562,8 +1562,8 @@
     "AttackDamageOld": {
       "kind": "effect",
       "id": 3172,
-      "name": "Auto Attack",
-      "icon": "Gunde_AOESwing_01"
+      "name": "",
+      "icon": ""
     },
     "BloodArc": {
       "kind": "ability",
@@ -1671,29 +1671,6 @@
       "id": 3248,
       "name": "Double Strike",
       "icon": "T_Gunde_DoubleStrike"
-    },
-    "Exsanguinate": {
-      "kind": "ability",
-      "id": 1408,
-      "name": "Exsanguinate",
-      "icon": "T_Gunde_HPDrain",
-      "cooldown": 60,
-      "cooldownScaling": {
-        "durationCooldownReduction": true,
-        "timeRateCooldownRecovery": true
-      }
-    },
-    "ExsanguinateSelfBleed": {
-      "kind": "effect",
-      "id": 2022,
-      "name": "Bleeding",
-      "icon": "T_Nhance_RPG_Icons_BloodRitual"
-    },
-    "ExsanguinateSelfBuff": {
-      "kind": "effect",
-      "id": 2021,
-      "name": "Exsanguinate",
-      "icon": "T_Nhance_RPG_Icons_BloodHide"
     },
     "GrimCarve": {
       "kind": "ability",
@@ -6179,6 +6156,12 @@
     }
   },
   "shared": {
+    "ClearMinded": {
+      "kind": "effect",
+      "id": 3375,
+      "name": "Clear Minded",
+      "icon": "Tex_SpellBook01_11"
+    },
     "ConduitOfStrikingShadows": {
       "kind": "ability",
       "id": 2113,
@@ -6265,6 +6248,18 @@
       "icon": "T_Nhance_RPG_Icons_NatureRootsDemonic",
       "school": "Magic",
       "radius": 600
+    },
+    "WarpSickness": {
+      "kind": "effect",
+      "id": 3371,
+      "name": "Warp Sickness",
+      "icon": "Tex_p_06"
+    },
+    "WarpingBurden": {
+      "kind": "effect",
+      "id": 3370,
+      "name": "Warping Burden",
+      "icon": "Tex_p_06"
     }
   },
   "items": {
@@ -8717,6 +8712,14 @@
         "powerName": "Bloody Mess",
         "slot": "Head",
         "icon": "Icon_Gunde_Prog01_Head_R2_T0-legendary"
+      },
+      "CarrionOnslaught": {
+        "itemId": 5900,
+        "itemName": "Northlander\u0027s Wraps",
+        "powerId": 793,
+        "powerName": "Carrion Onslaught",
+        "slot": "Legs",
+        "icon": "Icon_Gunde_Prog01_Waist_R2_T0-legendary"
       }
     },
     "helena": {
@@ -9397,12 +9400,8 @@
     "1237": "Magic",
     "1239": "Physical",
     "1242": "Physical",
-    "1243": "Physical",
     "1244": "Physical",
     "1249": "Physical",
-    "1251": "Physical",
-    "1252": "Physical",
-    "1253": "Physical",
     "1258": "Magic",
     "1260": "Magic",
     "1263": "Magic",
@@ -9425,19 +9424,12 @@
     "1396": "Physical",
     "1399": "Magic",
     "1406": "Magic",
-    "1408": "Physical",
-    "1411": "Physical",
-    "1415": "Physical",
     "1416": "Magic",
-    "1417": "Physical",
-    "1418": "Physical",
     "1423": "Magic",
     "1424": "Magic",
     "1426": "Magic",
     "1427": "Magic",
     "1428": "Magic",
-    "1430": "Physical",
-    "1431": "Physical",
     "1440": "Magic",
     "1449": "Magic",
     "1450": "Physical",
@@ -9663,8 +9655,6 @@
     "2223": "Magic",
     "2224": "Magic",
     "2239": "Physical",
-    "2242": "Physical",
-    "2243": "Physical",
     "2262": "Physical",
     "2280": "Physical",
     "2284": "Physical",
@@ -9683,6 +9673,8 @@
     "2309": "Physical",
     "2310": "Physical",
     "2312": "Magic/Physical",
+    "2315": "Magic",
+    "2316": "Magic",
     "2317": "Magic",
     "2334": "Physical",
     "2336": "Magic",
@@ -9721,6 +9713,9 @@
     "2384": "Magic",
     "2385": "Magic",
     "2386": "Magic",
+    "2388": "Physical",
+    "2391": "Magic",
+    "2392": "Magic",
     "1000038": "Magic",
     "1000039": "Magic",
     "1000063": "Magic",
@@ -10265,7 +10260,6 @@
     "1001564": "Physical",
     "1001565": "Magic",
     "1001569": "Physical",
-    "1001570": "Physical",
     "1001576": "Physical",
     "1001583": "Physical",
     "1001586": "Physical",
@@ -10301,14 +10295,9 @@
     "1001781": "Physical",
     "1001782": "Physical",
     "1001783": "Physical",
-    "1001784": "Physical",
     "1001785": "Physical",
     "1001786": "Physical",
     "1001796": "Physical",
-    "1001800": "Physical",
-    "1001801": "Physical",
-    "1001802": "Physical",
-    "1001803": "Physical",
     "1001815": "Magic",
     "1001821": "Magic",
     "1001822": "Magic",
@@ -10342,13 +10331,7 @@
     "1002011": "Magic",
     "1002012": "Magic",
     "1002019": "Magic",
-    "1002021": "Physical",
-    "1002029": "Physical",
-    "1002031": "Physical",
     "1002032": "Magic",
-    "1002033": "Physical",
-    "1002034": "Physical",
-    "1002035": "Physical",
     "1002036": "Physical",
     "1002037": "Physical",
     "1002038": "Physical",
@@ -10356,13 +10339,9 @@
     "1002044": "Physical",
     "1002045": "Physical",
     "1002050": "Magic",
-    "1002054": "Physical",
-    "1002055": "Physical",
     "1002057": "Magic",
     "1002071": "Magic",
     "1002075": "Magic",
-    "1002087": "Physical",
-    "1002089": "Physical",
     "1002095": "Magic",
     "1002096": "Magic",
     "1002097": "Magic",
@@ -10750,8 +10729,6 @@
     "1003119": "Magic",
     "1003161": "Physical",
     "1003163": "Physical",
-    "1003172": "Physical",
-    "1003173": "Physical",
     "1003179": "Physical",
     "1003205": "Physical",
     "1003210": "Physical",
@@ -10775,6 +10752,7 @@
     "1003289": "Magic",
     "1003290": "Physical",
     "1003291": "Magic",
+    "1003293": "Magic",
     "1003294": "Physical",
     "1003298": "Physical",
     "1003299": "Physical",
@@ -10783,6 +10761,7 @@
     "1003302": "Magic",
     "1003303": "Physical",
     "1003304": "Physical",
+    "1003306": "Magic",
     "1003307": "Magic",
     "1003308": "Physical",
     "1003309": "Physical",
@@ -10817,7 +10796,11 @@
     "1003351": "Magic",
     "1003352": "Magic",
     "1003353": "Magic",
-    "1003357": "Magic"
+    "1003357": "Magic",
+    "1003369": "Physical",
+    "1003371": "Physical",
+    "1003377": "Magic",
+    "1003378": "Magic"
   },
   "rarities": {
     "0": "Common",
@@ -10838,7 +10821,7 @@
     "12": "Codex_Dungeon_NP",
     "13": "Codex_CapDungeon_PR",
     "15": "Codex_Dungeon_SG",
-    "17": "T_Loadingscreen_SH_Halloween",
+    "17": "LoadingScreen_SH_Winter",
     "21": "Codex_Dungeon_UM",
     "23": "Codex_CapDungeon_VV",
     "24": "Codex_Dungeon_SH",
@@ -11834,6 +11817,27 @@
         {
           "attribute": "HasteRating",
           "op": "Additive"
+        }
+      ]
+    },
+    "3370": {
+      "maxStacks": 1,
+      "modifiers": [
+        {
+          "attribute": "CooldownRecovery",
+          "op": "Multiplicitive",
+          "value": 0.9
+        }
+      ]
+    },
+    "3375": {
+      "duration": 90,
+      "maxStacks": 1,
+      "modifiers": [
+        {
+          "attribute": "Haste",
+          "op": "Additive",
+          "value": 0.1
         }
       ]
     }
@@ -13413,10 +13417,6 @@
           "HitVisualDelay": 0.51,
           "StrengthCoefficient": 0.3
         },
-        "AttackDamageOld": {
-          "HitVisualDelay": 0.51,
-          "StrengthCoefficient": 0.3
-        },
         "BloodArc": {
           "AdditionalStack.MaxStacks": 2,
           "AoeRadius": 700,
@@ -13486,17 +13486,6 @@
           "FirstVisualHitDelay": 0.1,
           "SecondVisualHitDelay": 0.45
         },
-        "Exsanguinate": {
-          "DamageBlockHealthDrain.IncreasedIncomingHeal.HealingScaler": 1.2,
-          "Duration": 10,
-          "IncomingDamageNotBecomingDotScaler": 0,
-          "VisualDelay": 0.3
-        },
-        "ExsanguinateSelfBuff": {
-          "DamageBlockHealthDrain.IncreasedIncomingHeal.HealingScaler": 1.2,
-          "IncomingDamageNotBecomingDotScaler": 0,
-          "VisualDelay": 0.3
-        },
         "GrimCarve": {
           "AdditionalTicks.Amount": 2,
           "Aoe.Duration": 1.15,
@@ -13535,10 +13524,10 @@
         "Jawbreaker": {
           "Duration": 4,
           "GEC_CooldownStatic_C": 1,
-          "VisualDelay": 0.21
+          "VisualDelay": 0.2
         },
         "JawbreakerLockout": {
-          "VisualDelay": 0.21
+          "VisualDelay": 0.2
         },
         "OpenWounds": {
           "BleedDamageScaler": 1.2
@@ -13548,6 +13537,7 @@
           "InstantAoeWithBuff.DamageAndOrbs.DamageMultiplier": 1.2,
           "InstantAoeWithBuff.DamageAndOrbs.Duration": 12,
           "MaxStacks": 150,
+          "PercentageOfStacksToRemoveOnDeath": 0.5,
           "VisualDelay": 0.25
         },
         "OwedInBloodAoe": {
@@ -13556,6 +13546,9 @@
         },
         "OwedInBloodAoeSelfBuff": {
           "MaxStacks": 80
+        },
+        "OwedInBloodSelfBuff": {
+          "InstantAoeWithBuff.DamageAndOrbs.NewMaxStackLimit": 250
         },
         "ReaverEdge": {
           "AoeRadius": 700,
@@ -13614,6 +13607,7 @@
           "Dot.AccDotToNewDotScaler": 1.6,
           "Dot.Duration": 3,
           "Dot.Period": 0.3,
+          "PercentageOfStacksToKeep": 0,
           "ReducedTickSpeed.PeriodFrequencyIncrease": 1.1,
           "VisualDelay": 0.5
         },
@@ -13778,6 +13772,20 @@
           "AdditionalTicks.Amount": 2,
           "Gunde.TargetedAoeProjectile.Aoe.Period": 0.5,
           "Gunde.TargetedAoeProjectile.Talent.AdditionalTicks.Amount": 2
+        },
+        "CarrionOnslaught": {
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.AdditionalDamagePerStack": 0.02,
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.DamageMultiplier": 1.2,
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.Duration": 12,
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.NewMaxStackLimit": 250,
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.OrbsPerPeriod": 10,
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.Period": 2,
+          "Gunde.DotTransfer.Talent.InstantAoeWithBuff.DamageAndOrbs.StacksPerOrb": 3,
+          "InstantAoeWithBuff.DamageAndOrbs.NewMaxStackLimit": 250,
+          "MaxStacks": 150,
+          "PercentageOfStacksToRemoveOnDeath": 0.5,
+          "SelfBuff.Duration": 90,
+          "VisualDelay": 0.25
         }
       }
     },
@@ -14397,7 +14405,6 @@
           "Mara.StrongerBehindAttackBuilder.DamageMultiplierInStealth": 1
         },
         "BroodingShadows": {
-          "Hero.AbilitySpamProtectionCooldown.Default.Duration": 0.4,
           "Mara.AoeAttackBuilder.Poison.AgilityCoefficient": 0.312,
           "Mara.AoeAttackBuilder.Poison.Aoe.AgilityCoefficient": 1.248,
           "Mara.ChargedDoubleAttackBuilder.Poison.AgilityCoefficient": 1.2276,
@@ -14957,7 +14964,7 @@
           "TargetThresholdForDamageScale": 5
         },
         "Serenity": {
-          "DamageReductionLessHeal.DamageMultiplierPerStack": 0.004,
+          "DamageReductionLessHeal.DamageMultiplierPerStack": 0.005,
           "DamageReductionLessHeal.Duration": 9,
           "Heal.AgilityCoefficient": 2.2,
           "Heal.HealMultiplierPerFinishingMove": 0.4,
@@ -15035,6 +15042,7 @@
           "Meiko.DurationalMultipleTeleportDamage.Talent.TargetDebuff.IncreasedDamage": 1.1,
           "Meiko.Finishers.Talent.IncreasedDamageScaler": 1.1,
           "Meiko.TauntTotem.Talent.BuffAfterDestroyed.WindDamageIncrease": 1.2,
+          "MovementSpeed.Multiplier": 0.65,
           "SelfHealPerTarget": 0.75,
           "Spread": 0.1,
           "Talent.IncreasedDamage.DamageMultiplier": 1.2,
@@ -15043,10 +15051,18 @@
         "SpiritedVortexBuffIcon": {
           "AgilityCoefficient": 1.0556,
           "DodgeChanceIncrease": 0.15,
+          "Duration": 30,
+          "Hero.AbilityPaddingCooldown.Default.Duration": 0.3,
           "MaxTargets": 40,
+          "Meiko.Talent.ConsumedBuffsToDefensiveBuff.DurationalAoeDamageBuff.DamageMultiplier": 1.5,
+          "Meiko.Talent.ConsumedBuffsToDefensiveBuff.DurationalAoeDamageBuff.DodgeChanceMultiplier": 2,
+          "MovementSpeed.Duration": 5,
+          "MovementSpeed.Multiplier": 0.65,
+          "Radius": 800,
           "SelfHealPerTarget": 0.75,
           "Spread": 0.1,
-          "TargetCountDamageScalingThreshold": 8
+          "TargetCountDamageScalingThreshold": 8,
+          "TickInterval": 2
         },
         "SpiritedVortexDamage": {
           "AgilityCoefficient": 1.0556,
@@ -15379,6 +15395,7 @@
         "WardenOfTheTemple": {
           "ConsumedBuffsToDefensiveBuff.MaxStacksForActivation": 3,
           "Firemage.SelfDefenceBuff.Duration": 4,
+          "Meiko.DurationalAoeDamageBuff.DodgeChanceIncrease": 0.15,
           "Meiko.InstantSelfDefensive.Heal.MaxStacks": 50,
           "Meiko.Talent.ConsumedBuffsToDefensiveBuff.DurationalAoeDamageBuff.DamageMultiplier": 1.5,
           "Meiko.Talent.ConsumedBuffsToDefensiveBuff.DurationalAoeDamageBuff.DodgeChanceMultiplier": 2,
@@ -15396,6 +15413,7 @@
         "WillOfStone": {
           "AgilityCoefficient": 1.0556,
           "DodgeChanceIncrease": 0.15,
+          "Duration": 30,
           "Enfeeble.Duration": 5,
           "Enfeeble.TargetDamageScaleMultiplier": 0.9,
           "MaxTargets": 40,
@@ -15416,22 +15434,18 @@
           "Meiko.TauntTotem.Talent.BuffAfterDestroyed.WindDamageIncrease": 1.2
         },
         "EverlastingSpirit": {
-          "DamageReductionLessHeal.AoeDamage.AgilityCoefficient": 0.35,
-          "DamageReductionLessHeal.AoeDamage.AgilityCoefficientMultiplierPerStack": 0.4,
-          "DamageReductionLessHeal.AoeDamage.Radius": 800,
-          "DamageReductionLessHeal.AoeDamage.TargetCountDamageScalingThreshold": 5,
-          "DamageReductionLessHeal.AoeDamage.TickInterval": 8.99,
-          "DamageReductionLessHeal.DamageMultiplierPerStack": 0.004,
-          "DamageReductionLessHeal.Duration": 9,
+          "AgilityCoefficient": 0.35,
+          "AgilityCoefficientMultiplierPerStack": 0.4,
           "DamageReductionLessHeal.HealMultiplier": 1,
           "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.AoeDamage.AgilityCoefficient": 0.35,
           "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.AoeDamage.AgilityCoefficientMultiplierPerStack": 0.4,
           "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.AoeDamage.Radius": 800,
           "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.AoeDamage.TargetCountDamageScalingThreshold": 5,
           "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.AoeDamage.TickInterval": 8.99,
-          "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.DamageMultiplierPerStack": 0.004,
+          "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.DamageMultiplierPerStack": 0.005,
           "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.Duration": 9,
-          "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.HealMultiplier": 1
+          "Meiko.InstantSelfDefensive.Talent.DamageReductionLessHeal.HealMultiplier": 1,
+          "TargetCountDamageScalingThreshold": 5
         },
         "TectonicImpact": {
           "FinalHitSpendCharge.DamageMultiplier": 1.35,
@@ -17067,6 +17081,7 @@
         "RuneOfRenewalBuff": {
           "DirectHealBonusWhenBuffed": 2,
           "DirectHealIntCoefficient": 8.971,
+          "Echo.HealingScaler": 0.35,
           "HealIntellectCoefficient": 0.52,
           "ResourceFractionCost": 1,
           "SingleTargetChargedHot.BuffIncreasesMaxHealth.MaxHealthScaler": 1.05
@@ -17774,6 +17789,9 @@
     },
     "shared": {
       "spells": {
+        "ClearMinded": {
+          "AdditionalSecondaryStats": 0.1
+        },
         "ConduitOfStrikingShadows": {
           "Height": 800,
           "PrimaryAttributeCoefficient": 0.512,
@@ -17849,6 +17867,11 @@
           "ST_BossDefenseEye.PassiveShootProjectiles.FireInterval": 0.5,
           "ST_BossDefenseEye.PassiveShootProjectiles.Projectile.MoveSpeed": 450,
           "ST_BossDefenseEye.PassiveShootProjectiles.ProjectileDirectionCount": 20
+        },
+        "WarpingBurden": {
+          "CooldownRecoveryMultiplier": 0.9,
+          "SpiritGenerationDamageMultiplier": 0.75,
+          "SpiritRegenPeriodMultiplier": 1.25
         }
       }
     },
@@ -18878,6 +18901,7 @@
     "Tex_staff_03_bg",
     "Tex_stf_01_bg",
     "Tex_sv_11_bg",
-    "Tex_sw_01_bg"
+    "Tex_sw_01_bg",
+    "logo_chief_rebel"
   ]
 }

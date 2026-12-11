@@ -9,8 +9,8 @@ public sealed partial class AeonaCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:V2XvpaMWxLTnjDAZ/43/4",
+        ExampleReport = "7rp2NA3damkcZHQq/22/4",
     };
 }

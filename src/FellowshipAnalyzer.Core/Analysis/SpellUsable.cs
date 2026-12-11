@@ -18,7 +18,7 @@ namespace FellowshipAnalyzer.Core.Analysis;
 /// ability declaring <see cref="SpellbookAbility.CooldownStartsOnDispel"/>: its cooldown starts on the first
 /// <see cref="DispelEvent"/> from the player for that ability within <see cref="DispelWindowMs"/> of the cast,
 /// and its recharge runs from the cast. A cast of that ability with no such <see cref="DispelEvent"/> spends no
-/// charge.
+/// charge. Warp Sickness on the player restores every charge of every ability.
 /// </remarks>
 public partial class SpellUsable(
     Lazy<Abilities> abilities,
@@ -353,6 +353,13 @@ public partial class SpellUsable(
             return;
 
         StartCooldown(key, e.Timestamp, castAt);
+    }
+
+    [On<ApplyDebuffEvent>(To = Actor.Player, Spell = nameof(Spells.WarpSickness))]
+    private void OnWarp(ApplyDebuffEvent e)
+    {
+        foreach (var spellId in GetSpellsOnCooldown())
+            EndCooldown(spellId, e.Timestamp, restoreAllCharges: true);
     }
 
     private bool StartsOnDispel(int spellId) => _abilities.GetAbility(spellId)?.CooldownStartsOnDispel == true;

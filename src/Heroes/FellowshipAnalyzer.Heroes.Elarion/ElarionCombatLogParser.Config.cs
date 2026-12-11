@@ -9,8 +9,8 @@ public sealed partial class ElarionCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:V2XvpaMWxLTnjDAZ/43/2",
+        ExampleReport = "2Fbw4JtZLcQzGyAP/14/105",
     };
 }

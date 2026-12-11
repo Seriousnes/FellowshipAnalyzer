@@ -9,8 +9,8 @@ public sealed partial class GundeCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:2CL3gJ6VdjRtfa41/32/5",
+        ExampleReport = "6MzG2Ffjq1Hb7ZcL/4/3",
     };
 }

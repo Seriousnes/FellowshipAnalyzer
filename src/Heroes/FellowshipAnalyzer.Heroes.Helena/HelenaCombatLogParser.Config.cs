@@ -9,8 +9,8 @@ public sealed partial class HelenaCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:V2XvpaMWxLTnjDAZ/43/3",
+        ExampleReport = "maCb2DfyQw9AcxgJ/46/3",
     };
 }

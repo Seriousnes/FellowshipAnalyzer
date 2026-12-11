@@ -9,8 +9,8 @@ public sealed partial class VigourCombatLogParser
     {
         Support = SupportLevel.Minimal,
         Maintainers = [Contributors.Seriousnes],
-        Season = Season.HalloweenReset,
+        Season = Season.WinterReset,
         Changelog = Changelog.Entries,
-        ExampleReport = "a:2CL3gJ6VdjRtfa41/32/3",
+        ExampleReport = "JwTgytkjcd3YmxWH/34/3",
     };
 }

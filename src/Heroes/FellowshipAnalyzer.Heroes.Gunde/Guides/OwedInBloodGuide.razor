@@ -52,6 +52,8 @@
     private List<OwedInBloodEconomyAnalyzer> Analyzers =>
         [.. Parser.OwedInBloodEconomyAnalyzers.Select(entry => entry.Analyzer)];
 
+    private int MaxStacks => Analyzers[0].MaxStacks;
+
     private int TotalConversions => Analyzers.Sum(analyzer => analyzer.Conversions.Count);
 
     private int MeasuredConversions =>
@@ -98,7 +100,7 @@
             new OverviewStat(
                 measured > 0 ? $"{average:0.#}" : "-",
                 "Avg Converted",
-                $"Average Blood Feather stacks converted, against a cap of {OwedInBloodEconomyAnalyzer.MaxStacks}.",
+                $"Average Blood Feather stacks converted, against a cap of {MaxStacks}.",
                 measured > 0 ? BankTier(ShareOfCap(average)) : null),
             new OverviewStat(
                 $"{spirit}",
@@ -114,7 +116,7 @@
             new OverviewStat(
                 TimeFormat.Seconds(cappedMs, 1),
                 "Time at Cap",
-                $"Time at {OwedInBloodEconomyAnalyzer.MaxStacks} stacks.",
+                $"Time at {MaxStacks} stacks.",
                 CapTier(cappedMs)),
         ];
     }
@@ -143,7 +145,7 @@
             new(
                 measured ? $"{conversion.StacksConverted}" : "-",
                 "Stacks Converted",
-                $"Blood Feather stacks this cast converted, out of a cap of {OwedInBloodEconomyAnalyzer.MaxStacks}.",
+                $"Blood Feather stacks this cast converted, out of a cap of {conversion.MaxStacks}.",
                 bankTier),
             new(
                 conversion.PairedWithRupture ? "Yes" : "No",
@@ -200,8 +202,8 @@
 
         var share = (int)Math.Round(conversion.ShareOfCap * 100);
         return share >= BankPerfect
-            ? $"It converted {stacks} stacks, {share}% of the {OwedInBloodEconomyAnalyzer.MaxStacks} cap."
-            : $"It converted only {stacks} stacks, {share}% of the {OwedInBloodEconomyAnalyzer.MaxStacks} cap - let the feathers accumulate further before casting it.";
+            ? $"It converted {stacks} stacks, {share}% of the {conversion.MaxStacks} cap."
+            : $"It converted only {stacks} stacks, {share}% of the {conversion.MaxStacks} cap - let the feathers accumulate further before casting it.";
     }
 
     private static QualitativePerformance ChainTier(OwedInBloodEconomyAnalyzer.OwedInBloodConversion conversion) =>
@@ -209,7 +211,7 @@
         : conversion.FollowedBySlaughter ? QualitativePerformance.Ok
         : QualitativePerformance.Fail;
 
-    private static double ShareOfCap(double stacks) => stacks / OwedInBloodEconomyAnalyzer.MaxStacks * 100;
+    private double ShareOfCap(double stacks) => stacks / MaxStacks * 100;
 
     private static int RetentionRate(int converted, int accounted) =>
         (int)Math.Round((double)converted / accounted * 100);

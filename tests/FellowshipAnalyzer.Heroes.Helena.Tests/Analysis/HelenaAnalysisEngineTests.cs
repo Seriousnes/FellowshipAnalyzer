@@ -37,7 +37,7 @@ public sealed class HelenaAnalysisEngineTests
 
         config.Support.ShouldNotBe(SupportLevel.None);
         config.Maintainers.ShouldNotBeEmpty();
-        config.Season.ShouldBe(FellowshipAnalyzer.Core.FellowshipLogs.Season.HalloweenReset);
+        config.Season.ShouldBe(FellowshipAnalyzer.Core.FellowshipLogs.Season.WinterReset);
         config.ExampleReport.ShouldNotBeNullOrWhiteSpace();
         config.Changelog.ShouldNotBeEmpty();
     }

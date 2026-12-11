@@ -12,4 +12,6 @@ public enum Season
     EarlyAccessSeason3 = 3,
     [Description("Halloween Reset")]
     HalloweenReset = 4,
+    [Description("Winter Reset")]
+    WinterReset = 5,
 }
