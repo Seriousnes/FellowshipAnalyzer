@@ -14,7 +14,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWS.Logger.AspNetCore" />
     <PackageReference Include="AWSSDK.S3" />
   </ItemGroup>
 

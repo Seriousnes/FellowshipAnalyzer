@@ -1,8 +1,3 @@
-# Deploys Fellowship Analyzer to AWS: the Blazor WebAssembly site to S3 behind CloudFront, and the API to its container
-# on the Lightsail instance, which CloudFront serves at /api/*. It reads the repository variables AWS_REGION,
-# AWS_PUBLISH_ROLE_ARN, SITE_BUCKET, CACHE_BUCKET, API_LOG_GROUP and DISTRIBUTION_ID, and the secrets API_SERVER_AWS_ACCESS_KEY_ID,
-# API_SERVER_AWS_SECRET_ACCESS_KEY, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, FELLOWSHIPLOGS_CLIENT_ID and
-# FELLOWSHIPLOGS_CLIENT_SECRET.
 name: Deploy to AWS
 
 on:
@@ -20,14 +15,43 @@ permissions:
 env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  STACK: fellowshipanalyzer
   IMAGE: ghcr.io/seriousnes/fellowshipanalyzer-api
   REMOTE: ubuntu@foundry.seriousnes.com
   REMOTE_DIR: /opt/fellowshipanalyzer
   HEALTH_URL: https://api.fellowshipanalyzer.com/health
 
 jobs:
+  stack:
+    name: Update the stack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+          sparse-checkout: deploy/aws
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PUBLISH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Deploy the template
+        run: >-
+          aws cloudformation deploy
+          --stack-name "$STACK"
+          --template-file deploy/aws/fellowshipanalyzer.yaml
+          --capabilities CAPABILITY_NAMED_IAM
+          --no-fail-on-empty-changeset
+
   site:
     name: Publish the site
+    needs: stack
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -101,6 +125,7 @@ jobs:
 
   api:
     name: Deploy the API
+    needs: stack
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,7 +184,6 @@ jobs:
           CLIENT_ID: ${{ secrets.FELLOWSHIPLOGS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.FELLOWSHIPLOGS_CLIENT_SECRET }}
           CACHE_BUCKET: ${{ vars.CACHE_BUCKET }}
-          LOG_GROUP: ${{ vars.API_LOG_GROUP }}
           REGION: ${{ vars.AWS_REGION }}
           KEY_ID: ${{ secrets.API_SERVER_AWS_ACCESS_KEY_ID }}
           SECRET: ${{ secrets.API_SERVER_AWS_SECRET_ACCESS_KEY }}
@@ -169,7 +193,6 @@ jobs:
             printf 'FellowshipLogs__ClientId=%s\n' "$CLIENT_ID"
             printf 'FellowshipLogs__ClientSecret=%s\n' "$CLIENT_SECRET"
             printf 'S3Cache__Bucket=%s\n' "$CACHE_BUCKET"
-            printf 'CloudWatchLogs__LogGroup=%s\n' "$LOG_GROUP"
             printf 'AWS_REGION=%s\n' "$REGION"
             printf 'AWS_ACCESS_KEY_ID=%s\n' "$KEY_ID"
             printf 'AWS_SECRET_ACCESS_KEY=%s\n' "$SECRET"

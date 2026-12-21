@@ -79,7 +79,6 @@ public sealed class ApiServerHost : IAsyncLifetime
             builder.UseSetting("FellowshipLogs:TokenEndpoint", UpstreamBase + FakeUpstream.TokenPath);
             builder.UseSetting("FellowshipLogs:GraphQlEndpoint", UpstreamBase + "/api/v2/client");
             builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
-            builder.UseSetting("CloudWatchLogs:LogGroup", "");
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
 
             builder.ConfigureTestServices(services =>
