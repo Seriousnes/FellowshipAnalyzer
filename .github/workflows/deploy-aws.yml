@@ -17,8 +17,8 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   STACK: fellowshipanalyzer
   IMAGE: ghcr.io/seriousnes/fellowshipanalyzer-api
-  REMOTE: ubuntu@foundry.seriousnes.com
-  REMOTE_DIR: /opt/fellowshipanalyzer
+  REMOTE: api-deploy@foundry.seriousnes.com
+  INSTANCE: seriousnes
   HEALTH_URL: https://api.fellowshipanalyzer.com/health
 
 jobs:
@@ -129,6 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
       packages: write
     steps:
       - uses: actions/checkout@v7
@@ -169,9 +170,28 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}
 
+      - name: Assume the role for the server's firewall
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.SERVER_SSH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Open port 22 to this runner
+        id: ssh
+        run: |
+          address=$(curl -fsS --retry 3 https://checkip.amazonaws.com)
+          rule="fromPort=22,toPort=22,protocol=tcp,cidrs=$address/32"
+          echo "rule=$rule" >> "$GITHUB_OUTPUT"
+          aws lightsail open-instance-public-ports --instance-name "$INSTANCE" --port-info "$rule" > /dev/null
+          deadline=$((SECONDS + 90))
+          until timeout 5 bash -c "exec 3<>/dev/tcp/${REMOTE#*@}/22" 2> /dev/null; do
+            if [ "$SECONDS" -ge "$deadline" ]; then echo "Port 22 did not open." >&2; exit 1; fi
+            sleep 3
+          done
+
       - name: Open the connection to the server
         env:
-          KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
@@ -179,7 +199,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
 
-      - name: Write the compose file and the environment
+      - name: Write the environment
         env:
           CLIENT_ID: ${{ secrets.FELLOWSHIPLOGS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.FELLOWSHIPLOGS_CLIENT_SECRET }}
@@ -197,22 +217,17 @@ jobs:
             printf 'AWS_ACCESS_KEY_ID=%s\n' "$KEY_ID"
             printf 'AWS_SECRET_ACCESS_KEY=%s\n' "$SECRET"
           } > api.env
-          scp -o BatchMode=yes api.env deploy/compose.yaml "$REMOTE:$REMOTE_DIR/"
+          ssh -o BatchMode=yes "$REMOTE" compose "$(sha256sum < deploy/compose.yaml | cut -d' ' -f1)"
+          ssh -o BatchMode=yes "$REMOTE" env < api.env
           rm api.env
 
-      - name: Pull the image onto the server
+      - name: Pull the image and start the container
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
           TAG: ${{ steps.image.outputs.tag }}
         run: |
-          printf '%s' "$TOKEN" | ssh -o BatchMode=yes "$REMOTE" \
-            "docker login ghcr.io -u '$ACTOR' --password-stdin && docker pull '$IMAGE:$TAG' && docker logout ghcr.io"
-
-      - name: Start the container
-        env:
-          TAG: ${{ steps.image.outputs.tag }}
-        run: ssh -o BatchMode=yes "$REMOTE" bash -s -- "$TAG" < deploy/server/start.sh
+          printf '%s' "$TOKEN" | ssh -o BatchMode=yes "$REMOTE" start "$TAG" "$ACTOR"
 
       - name: Wait for the API to answer
         run: |
@@ -226,10 +241,16 @@ jobs:
             sleep 3
           done
           echo "The API did not answer 200 from $HEALTH_URL within 120 seconds." >&2
-          ssh -o BatchMode=yes "$REMOTE" "cd $REMOTE_DIR && docker compose logs --tail 80" >&2
+          ssh -o BatchMode=yes "$REMOTE" logs >&2
           exit 1
 
       - name: Prune old images from the server
         env:
           TAG: ${{ steps.image.outputs.tag }}
-        run: ssh -o BatchMode=yes "$REMOTE" bash -s -- "$IMAGE" "$TAG" < deploy/server/prune.sh
+        run: ssh -o BatchMode=yes "$REMOTE" prune "$TAG"
+
+      - name: Close port 22 to this runner
+        if: ${{ always() && steps.ssh.outputs.rule }}
+        env:
+          RULE: ${{ steps.ssh.outputs.rule }}
+        run: aws lightsail close-instance-public-ports --instance-name "$INSTANCE" --port-info "$RULE" > /dev/null
