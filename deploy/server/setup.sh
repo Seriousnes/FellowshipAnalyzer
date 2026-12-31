@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
-# Prepares the Lightsail instance for the API container, once. Docker and Caddy are there already for the codex
-# (Fellowship_Data_Extractor/deploy/server/setup.sh). Run it from the repository root:
+# Adds the API's Caddy site to the Lightsail instance, once. Docker, Caddy and TrustedDeploy are there already
+# (Fellowship_Data_Extractor/README.md, "Deploy"). Run it from the repository root:
 #
-#     scp deploy/caddy/api.caddy deploy/server/setup.sh deploy/server/api-deploy.sh ubuntu@foundry.seriousnes.com:/tmp/
+#     scp deploy/caddy/api.caddy deploy/server/setup.sh ubuntu@foundry.seriousnes.com:/tmp/
 #     ssh ubuntu@foundry.seriousnes.com bash /tmp/setup.sh /tmp/api.caddy
 #
-# The deploy workflow signs in as api-deploy, and its key runs api-deploy.sh alone. The public key goes in
-# /home/api-deploy/.ssh/authorized_keys after these options:
+# TrustedDeploy's web UI has the container's settings:
 #
-#     restrict,command="sudo /usr/local/sbin/api-deploy $SSH_ORIGINAL_COMMAND" ssh-ed25519 ...
+#     Name            fellowshipanalyzer-api
+#     Image           ghcr.io/seriousnes/fellowshipanalyzer-api
+#     Host port       5281
+#     Container port  8080
+#     Health path     /health
+#     Memory          384
+#     Settings        DOTNET_gcServer=0
+#                     DOTNET_GCHeapHardLimit=0x10000000
+#                     ASPNETCORE_URLS=http://+:8080
+#
+# Its trusted publisher is this repository, deploy-aws.yml and refs/heads/master. The repository variable DEPLOY_URL is
+# TrustedDeploy's URL.
 set -euo pipefail
 
 site="$1"
-script_dir="$(cd "$(dirname "$0")" && pwd)"
-
-sudo install -d -o ubuntu -g ubuntu /opt/fellowshipanalyzer
 
 sudo install -m 0644 "$site" /etc/caddy/sites/fellowshipanalyzer-api.caddy
 if [ ! -e /var/log/caddy/fellowshipanalyzer-api.log ]; then
@@ -27,10 +34,3 @@ if ! sudo caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile; then
 fi
 
 sudo systemctl reload caddy
-
-id api-deploy > /dev/null 2>&1 || sudo useradd --create-home --shell /bin/sh api-deploy
-sudo install -d -m 0755 -o root -g root /home/api-deploy/.ssh
-sudo install -m 0755 -o root -g root "${script_dir}/api-deploy.sh" /usr/local/sbin/api-deploy
-echo 'api-deploy ALL=(root) NOPASSWD: /usr/local/sbin/api-deploy' | sudo tee /etc/sudoers.d/api-deploy > /dev/null
-sudo chmod 0440 /etc/sudoers.d/api-deploy
-sudo visudo -cf /etc/sudoers.d/api-deploy

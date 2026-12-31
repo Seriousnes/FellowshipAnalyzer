@@ -17,8 +17,6 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   STACK: fellowshipanalyzer
   IMAGE: ghcr.io/seriousnes/fellowshipanalyzer-api
-  REMOTE: api-deploy@foundry.seriousnes.com
-  INSTANCE: seriousnes
   HEALTH_URL: https://api.fellowshipanalyzer.com/health
 
 jobs:
@@ -170,37 +168,12 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}
 
-      - name: Assume the role for the server's firewall
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ secrets.SERVER_SSH_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Open port 22 to this runner
-        id: ssh
-        run: |
-          address=$(curl -fsS --retry 3 https://checkip.amazonaws.com)
-          rule="fromPort=22,toPort=22,protocol=tcp,cidrs=$address/32"
-          echo "rule=$rule" >> "$GITHUB_OUTPUT"
-          aws lightsail open-instance-public-ports --instance-name "$INSTANCE" --port-info "$rule" > /dev/null
-          deadline=$((SECONDS + 90))
-          until timeout 5 bash -c "exec 3<>/dev/tcp/${REMOTE#*@}/22" 2> /dev/null; do
-            if [ "$SECONDS" -ge "$deadline" ]; then echo "Port 22 did not open." >&2; exit 1; fi
-            sleep 3
-          done
-
-      - name: Open the connection to the server
+      # TrustedDeploy starts the previous container again when the new one does not answer 200 from /health.
+      - name: Deploy the container
         env:
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
-
-      - name: Write the environment
-        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.image.outputs.tag }}
           CLIENT_ID: ${{ secrets.FELLOWSHIPLOGS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.FELLOWSHIPLOGS_CLIENT_SECRET }}
           CACHE_BUCKET: ${{ vars.CACHE_BUCKET }}
@@ -208,26 +181,14 @@ jobs:
           KEY_ID: ${{ secrets.API_SERVER_AWS_ACCESS_KEY_ID }}
           SECRET: ${{ secrets.API_SERVER_AWS_SECRET_ACCESS_KEY }}
         run: |
-          umask 077
-          {
-            printf 'FellowshipLogs__ClientId=%s\n' "$CLIENT_ID"
-            printf 'FellowshipLogs__ClientSecret=%s\n' "$CLIENT_SECRET"
-            printf 'S3Cache__Bucket=%s\n' "$CACHE_BUCKET"
-            printf 'AWS_REGION=%s\n' "$REGION"
-            printf 'AWS_ACCESS_KEY_ID=%s\n' "$KEY_ID"
-            printf 'AWS_SECRET_ACCESS_KEY=%s\n' "$SECRET"
-          } > api.env
-          ssh -o BatchMode=yes "$REMOTE" compose "$(sha256sum < deploy/compose.yaml | cut -d' ' -f1)"
-          ssh -o BatchMode=yes "$REMOTE" env < api.env
-          rm api.env
-
-      - name: Pull the image and start the container
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-          TAG: ${{ steps.image.outputs.tag }}
-        run: |
-          printf '%s' "$TOKEN" | ssh -o BatchMode=yes "$REMOTE" start "$TAG" "$ACTOR"
+          jq -n '{
+            FellowshipLogs__ClientId: env.CLIENT_ID,
+            FellowshipLogs__ClientSecret: env.CLIENT_SECRET,
+            S3Cache__Bucket: env.CACHE_BUCKET,
+            AWS_REGION: env.REGION,
+            AWS_ACCESS_KEY_ID: env.KEY_ID,
+            AWS_SECRET_ACCESS_KEY: env.SECRET
+          }' | deploy/deploy-container.sh fellowshipanalyzer-api "$TAG"
 
       - name: Wait for the API to answer
         run: |
@@ -241,16 +202,4 @@ jobs:
             sleep 3
           done
           echo "The API did not answer 200 from $HEALTH_URL within 120 seconds." >&2
-          ssh -o BatchMode=yes "$REMOTE" logs >&2
           exit 1
-
-      - name: Prune old images from the server
-        env:
-          TAG: ${{ steps.image.outputs.tag }}
-        run: ssh -o BatchMode=yes "$REMOTE" prune "$TAG"
-
-      - name: Close port 22 to this runner
-        if: ${{ always() && steps.ssh.outputs.rule }}
-        env:
-          RULE: ${{ steps.ssh.outputs.rule }}
-        run: aws lightsail close-instance-public-ports --instance-name "$INSTANCE" --port-info "$RULE" > /dev/null
